@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Schalt-Trainer">
+<meta name="theme-color" content="#eef0f2">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Schalt-Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm lab handbook, practical, encouraging
+   IDEA: the Festo EduTrainer front panel — grey aluminium, red 24 V / blue 0 V rails, black sockets
+   PICTURE: the live Stromlaufplan itself, coloured by potential
+   COLOUR and TYPE: panel grey, Festo blue accent, red/blue rails; Barlow + Barlow Condensed labels
+   LAYOUT: tools left, plan centre, control panel right, timing diagram below */
+:root{color-scheme:light dark;
+ --bg:light-dark(#e9ecef,#14181c);--panel:light-dark(#fbfcfd,#1e242a);--ink:light-dark(#1b2128,#e7ebef);
+ --mute:light-dark(#66717c,#97a2ad);--line:light-dark(#cfd5db,#333c45);--acc:#0091dc;--acc2:light-dark(#e3f3fc,#12324a);
+ --red:#d62828;--blue:#1e6fd9;--ok:#1f9d55;--bad:#d62828;--lamp:#ffcf33;--grid:light-dark(#dfe4e9,#2a3138)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,sans-serif;overflow-x:clip;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:0 14px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 10px}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.1;margin:0}
+header{display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:26px;display:flex;align-items:center;gap:8px}
+header h1 i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:18px 0 0 var(--blue);margin-right:22px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+nav button{border-radius:22px}
+nav button.act{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+section.tab{display:none;padding:12px}
+section.tab.act{display:block}
+.wrapc{max-width:1100px;margin:0 auto}
+.intro{color:var(--mute);margin:4px 0 14px;max-width:70ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;gap:12px;align-items:flex-start;min-height:84px}
+.card b.n{font:700 22px "Barlow Condensed",sans-serif;color:var(--acc);min-width:28px}
+.card h3{font-size:20px}
+.card p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.card.done{border-color:var(--ok)}
+.card .badge{margin-left:auto;color:var(--ok);font-weight:700;font-size:20px}
+/* work area */
+#banner{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:12px;padding:10px 14px;margin-bottom:10px;display:none}
+#banner.show{display:block}
+#banner .bh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#banner h2{font-size:22px;margin-right:auto}
+#banner .kind{font-size:13px;color:var(--acc);font-weight:600;text-transform:none}
+#banner .bt{margin-top:8px;max-width:95ch;-webkit-user-select:text;user-select:text}
+#banner .bt p{margin:0 0 8px}
+#banner.col .bt,#banner.col .res{display:none}
+.res{margin-top:8px;font-size:15px}
+.res div{padding:4px 8px;border-radius:8px;margin:3px 0}
+.res .g{background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.res .r{background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.res .sum{font-weight:700;font-size:17px}
+#work{display:grid;grid-template-columns:72px minmax(0,1fr) 250px;gap:10px;align-items:start}
+#tools{display:flex;flex-direction:column;gap:6px;position:sticky;top:70px}
+#tools button{padding:4px 2px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;line-height:1.1;gap:2px}
+#tools button svg{width:26px;height:26px}
+#tools button.act{background:var(--acc);color:#fff;border-color:var(--acc)}
+.center{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.bar .sp{flex:1}
+.bar .grp{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:0 4px;font-size:14px;color:var(--mute)}
+.bar .grp button{min-height:38px;border:0;padding:0 10px;font-weight:700;color:var(--ink)}
+#tagbar{display:flex;gap:6px;flex-wrap:wrap;min-height:44px;margin-bottom:6px;align-items:center}
+#tagbar button{min-height:40px;padding:0 12px;border-radius:20px;font-weight:600}
+#tagbar button.act{background:var(--ink);color:var(--panel)}
+#tagbar span{color:var(--mute);font-size:14px}
+#cvwrap{overflow:auto;border-radius:10px;background:light-dark(#f4f6f8,#171c21);touch-action:pan-x pan-y}
+#cv{display:block;touch-action:none}
+#status{font-size:14px;color:var(--mute);padding:6px 2px 0;min-height:28px}
+#status .w{color:var(--bad);font-weight:600;display:block}
+#panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;position:sticky;top:70px}
+#panel h3{font-size:17px;margin:8px 0 6px;color:var(--mute)}
+#panel h3:first-child{margin-top:0}
+.pbs{display:flex;flex-wrap:wrap;gap:10px}
+.pb{width:66px;height:66px;border-radius:50%;border:4px solid #2a2f35;background:radial-gradient(circle at 40% 35%,#fff,#d9dde1);font:700 16px "Barlow Condensed",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;padding:0;color:#1b2128;box-shadow:0 4px 0 #9aa3ab}
+.pb small{font:500 10px Barlow,sans-serif;color:#66717c}
+.pb.latch{border-radius:12px}
+.pb.on{transform:translateY(3px);box-shadow:0 1px 0 #9aa3ab;background:radial-gradient(circle at 40% 35%,#bfe6ff,#7cc4ef)}
+.lamps{display:flex;gap:10px;flex-wrap:wrap}
+.lp{display:flex;flex-direction:column;align-items:center;font:600 14px "Barlow Condensed",sans-serif;gap:3px}
+.lp i{width:34px;height:34px;border-radius:50%;background:#c9ced3;border:3px solid #6b737b}
+.lp.on i{background:var(--lamp);box-shadow:0 0 16px 6px #ffd84d}
+.rl{display:flex;align-items:center;gap:8px;margin:4px 0;font:600 15px "Barlow Condensed",sans-serif}
+.rl i{width:16px;height:16px;border-radius:4px;background:#c9ced3}
+.rl.coil i{background:#ffb74d}.rl.on i{background:var(--ok)}
+.rl .tb{flex:1;height:8px;border-radius:4px;background:var(--grid);overflow:hidden}
+.rl .tb b{display:block;height:100%;width:0;background:var(--acc)}
+.rl small{color:var(--mute);font:500 12px Barlow,sans-serif}
+.cyl{margin:6px 0}
+.cyl .row{display:flex;align-items:center;gap:6px;font:600 14px "Barlow Condensed",sans-serif}
+.cyl .body{position:relative;margin-right:56px;width:120px;height:22px;border:2px solid #6b737b;border-radius:4px;background:light-dark(#e9edf0,#2a3138)}
+.cyl .pist{position:absolute;top:2px;width:8px;height:14px;background:#6b737b;border-radius:2px}
+.cyl .rod{position:absolute;top:7px;height:5px;width:100px;background:#9aa3ab;left:10px}
+.cyl .sen{width:12px;height:12px;border-radius:50%;background:#c9ced3}
+.cyl .sen.on{background:var(--ok)}
+.empty{color:var(--mute);font-size:14px}
+#tdbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;margin-top:10px}
+#tdbox .bar h2{font-size:20px;margin-right:auto}
+#td{display:block;width:100%}
+/* plug plan */
+table{border-collapse:collapse;width:100%;background:var(--panel)}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.net{font:700 18px "Barlow Condensed",sans-serif;padding:14px 10px 6px;background:var(--bg)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.chk{width:28px;height:28px}
+tr.done td{opacity:.45;text-decoration:line-through}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:10px 0}
+.box h3{font-size:20px;margin-bottom:6px}
+.warn{color:var(--bad);font-weight:600}
+.term{font-family:ui-monospace,Menlo,monospace;font-size:15px;background:var(--acc2);padding:1px 6px;border-radius:6px;white-space:nowrap}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+textarea{width:100%;min-height:120px;font:13px ui-monospace,Menlo,monospace;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px}
+/* dialogs */
+#ov{position:fixed;inset:0;background:rgba(10,15,20,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#ov.show{display:flex}
+#dlg{background:var(--panel);border-radius:16px;padding:16px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#dlg h3{font-size:22px;margin-bottom:10px}
+#dlg label{display:block;margin:10px 0 4px;font-size:14px;color:var(--mute)}
+#dlg .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#dlg .chips button{min-height:36px;padding:0 10px;border-radius:18px}
+#dlg .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#dlg .acts .sp{flex:1}
+#dlg input[type=text],#dlg input[type=number],#dlg select{width:100%}
+#dlg .cb{display:flex;align-items:center;gap:10px;margin-top:12px}
+#dlg .cb input{width:26px;height:26px}
+@media (max-width:1000px){#work{grid-template-columns:64px minmax(0,1fr)}#panel{grid-column:1/-1;position:static}}
+@media (max-width:600px){header h1{font-size:22px}#work{grid-template-columns:minmax(0,1fr)}#tools{flex-direction:row;flex-wrap:wrap;position:static}#tools button{width:60px}}
+@media (prefers-reduced-motion:reduce){.pb{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1><i></i><span>Schalt-Trainer</span></h1>
+ <nav id="nav"></nav>
+</header>
+
+<section class="tab" id="tab-learn"><div class="wrapc"><p class="intro" id="learnIntro"></p><div class="cards" id="lessonList"></div></div></section>
+
+<section class="tab" id="tab-work">
+ <div id="banner"><div class="bh"><span class="kind" id="bKind"></span><h2 id="bTitle"></h2>
+  <button id="bCheck" class="pri"></button><button id="bSol"></button><button id="bReset"></button><button id="bCol">▾</button><button id="bClose">✕</button></div>
+  <div class="bt" id="bText"></div><div class="res" id="bRes"></div></div>
+ <div id="work">
+  <div id="tools"></div>
+  <div class="center">
+   <div class="bar">
+    <button id="undo"></button><button id="clear"></button><button id="saveB"></button>
+    <span class="sp"></span>
+    <span class="grp"><span id="lCols"></span><button data-g="c-">−</button><button data-g="c+">+</button></span>
+    <span class="grp"><span id="lRows"></span><button data-g="r-">−</button><button data-g="r+">+</button></span>
+    <span class="grp">🔍<button data-g="z-">−</button><button data-g="z+">+</button></span>
+   </div>
+   <div id="tagbar"></div>
+   <div id="cvwrap"><canvas id="cv"></canvas></div>
+   <div id="status"></div>
+  </div>
+  <div id="panel"></div>
+ </div>
+ <div id="tdbox"><div class="bar"><h2 id="tdT"></h2><button id="tdPause"></button><button id="tdClear"></button></div><canvas id="td"></canvas></div>
+</section>
+
+<section class="tab" id="tab-tasks"><div class="wrapc"><p class="intro" id="tasksIntro"></p><div class="cards" id="taskList"></div></div></section>
+
+<section class="tab" id="tab-plug"><div class="wrapc" id="plug"></div></section>
+
+<section class="tab" id="tab-set"><div class="wrapc" id="settings"></div></section>
+
+<div id="ov"><div id="dlg"></div></div>
+
+<script>
+{
+'use strict';
+const VERSION='v2';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('st_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('st_'+k,JSON.stringify(v))}catch(e){}}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const fmt=(s,...a)=>s.replace(/\{(\d)\}/g,(m,i)=>a[i]);
+
+/* ================= I18N ================= */
+const I18N={
+ru:{tabLearn:'Уроки',tabWork:'Схема',tabTasks:'Задания',tabPlug:'Steckplan',tabSet:'Настройки',
+ learnIntro:'Выбери урок — схема откроется в симуляторе. Нажимай кнопки в «Пульте» справа (или прямо на контакты S в схеме) и смотри, где ток: красный = +24 V, синий = 0 V, серый = не подключено.',
+ tasksIntro:'Собери схему сам. Используй имена из задания (S1, K1, H1…). «Проверить» прогоняет тест автоматически — как проверка у преподавателя, только сразу.',
+ hand:'Нажимать',edit:'Изменить',wire:'Провод',link:'Перемычка',no:'Schließer',nc:'Öffner',coil:'Реле',on:'Таймер ein',off:'Таймер aus',lamp:'Лампа',valve:'Клапан',erase:'Ластик',
+ undo:'↶ Назад',clear:'Очистить',save:'Сохранить',cols:'Пути',rows:'Ряды',
+ h_hand:'Касайся контактов S в схеме или кнопок в пульте. Двумя пальцами можно нажать две кнопки сразу.',h_edit:'Коснись элемента — изменить имя, тип, время.',h_wire:'Касайся клеток или веди пальцем — получится провод.',h_link:'Коснись линии между двумя путями — перемычка (ответвление/параллель). Можно вести пальцем.',h_place:'Выбери имя в строке сверху и коснись клетки.',h_erase:'Коснись элемента или перемычки, можно вести пальцем.',
+ tagFor:'Имя:',custom:'Своё…',customQ:'Имя элемента (например S4, K5, H3):',
+ panel:'Пульт',inputs:'Кнопки / выключатели',lamps:'Лампы',relays:'Реле',cyls:'Цилиндры',noInputs:'Кнопок пока нет — поставь контакт с именем S1.',taster:'Taster',schalter:'Schalter',
+ tdT:'Zeitdiagramm',pause:'Пауза',resume:'Дальше',tdClear:'Сброс',
+ short:'⚡ Короткое замыкание: +24 V соединено с 0 V без потребителя! (Предохранитель — всё выключено.)',osc:'Схема нестабильна — реле «дребезжит» (размыкает само себя).',noCoil:'У контакта {0} нет катушки {0} в схеме.',
+ lesson:'Урок',task:'Задание',check:'Проверить',sol:'Решение',reset:'Сначала',confSol:'Заменить твою схему решением?',confClear:'Очистить всю схему?',confReset:'Начать заново? Текущая схема пропадёт.',
+ pass:'✔ Всё верно! Задание выполнено.',fail:'✘ Пока не так — смотри последний шаг.',missing:'В схеме нет элемента {0}.',
+ step:'Шаг',pressed:'нажат',released:'отпущен',ON:'ВКЛ',OFF:'ВЫКЛ',expect:'ожидалось',is:'а есть',posIn:'задвинут',posOut:'выдвинут',went:'доехал до конца',notWent:'не доехал до конца',shortT:'короткое замыкание!',start:'старт',
+ dlgT:'Свойства элемента',tag:'Имя (Kennzeichen)',type:'Тип',latch:'Schalter — фиксируется (иначе Taster)',mode:'Вид реле',modeN:'обычное реле / Schütz',modeOn:'einschaltverzögert ☒',modeOff:'ausschaltverzögert ■',time:'Время T, секунд',del:'Удалить',ok:'OK',cancel:'Отмена',
+ plugT:'Steckplan для Festo EduTrainer',plugEmpty:'Схема пустая — сначала нарисуй или открой урок.',net:'Netz',from:'от',to:'к',cables:'Кабели',devices:'Что где на стенде',openEnd:'Открытый конец: {0} никуда не ведёт.',over:'{0}: на модуле Festo столько контактов нет ({1}).',
+ plugTips:'<b>Порядок на стенде:</b> 1) Netzteil выключен. 2) Перемычками соединить все красные гнёзда 24 V и все синие 0 V между модулями. 3) Кабели по списку сверху вниз, каждый отмечать галочкой. 4) Проверить, только потом включать. Кабель от «+24 V» — в любое красное гнездо, к «0 V» — в любое синее.',
+ dev_in:'Модуль Signaleingabe: Taster/Schalter (13/14, 23/24 = Schließer, 31/32, 41/42 = Öffner)',dev_k:'Модуль Relais: катушка A1/A2, Wechsler: x1 общий, x2 Öffner, x4 Schließer',dev_kt:'Модуль Zeitrelais: A1/A2, x7/x8 Schließer, x5/x6 Öffner; время ставится ручкой: {0} s; режим: {1}',dev_h:'Лампа (Leuchtmelder) X1/X2',dev_m:'Катушка клапана (Magnetspule) — тот же 24 V / 0 V',dev_b:'Концевой выключатель (Rollenhebel): 1 общий, 2 Öffner, 4 Schließer',
+ lang:'Язык',saved:'Мои схемы',saveQ:'Название схемы:',load:'Открыть',del2:'Удалить',noSaved:'Пока ничего не сохранено. Кнопка «Сохранить» — на вкладке «Схема».',exp:'Экспорт',imp:'Импорт',copy:'Копировать',copied:'Скопировано',dl:'Скачать файл',impHint:'Вставь сюда текст схемы (JSON) или выбери файл:',impOk:'Загрузить',impBad:'Не получилось прочитать схему.',
+ install:'<b>На iPad как приложение:</b> открыть страницу в Safari → кнопка «Поделиться» (квадрат со стрелкой, справа вверху в адресной строке) → «На экран „Домой“». После первого запуска с интернетом работает и офлайн. Схемы хранятся только на этом устройстве.',
+ about:'Schalt-Trainer {0}. Учебная программа: проверяй на настоящем стенде и слушай преподавателя.'},
+de:{tabLearn:'Lernen',tabWork:'Schaltplan',tabTasks:'Aufgaben',tabPlug:'Steckplan',tabSet:'Einstellungen',
+ learnIntro:'Wähle eine Lektion – der Plan öffnet sich im Simulator. Drück die Taster im Bedienfeld rechts (oder direkt auf S-Kontakte im Plan) und beobachte den Strom: rot = +24 V, blau = 0 V, grau = nicht angeschlossen.',
+ tasksIntro:'Bau die Schaltung selbst. Verwende die Kennzeichen aus der Aufgabe (S1, K1, H1 …). „Prüfen“ testet automatisch – wie die Abnahme durch die Lehrkraft, nur sofort.',
+ hand:'Bedienen',edit:'Ändern',wire:'Leitung',link:'Brücke',no:'Schließer',nc:'Öffner',coil:'Relais',on:'Zeit ein',off:'Zeit aus',lamp:'Lampe',valve:'Ventil',erase:'Radierer',
+ undo:'↶ Zurück',clear:'Leeren',save:'Speichern',cols:'Pfade',rows:'Reihen',
+ h_hand:'Tippe auf S-Kontakte im Plan oder auf die Taster im Bedienfeld. Mit zwei Fingern kannst du zwei Taster gleichzeitig drücken.',h_edit:'Tippe ein Bauteil an – Kennzeichen, Typ, Zeit ändern.',h_wire:'Zellen antippen oder mit dem Finger ziehen – Leitung.',h_link:'Tippe auf die Linie zwischen zwei Strompfaden – Brücke (Abzweig/Parallele). Ziehen geht auch.',h_place:'Kennzeichen oben wählen und Zelle antippen.',h_erase:'Bauteil oder Brücke antippen, Ziehen geht auch.',
+ tagFor:'Kennz.:',custom:'Eigenes…',customQ:'Kennzeichen (z. B. S4, K5, H3):',
+ panel:'Bedienfeld',inputs:'Taster / Schalter',lamps:'Leuchten',relays:'Relais',cyls:'Zylinder',noInputs:'Noch keine Taster – setze einen Kontakt mit Kennzeichen S1.',taster:'Taster',schalter:'Schalter',
+ tdT:'Zeitdiagramm',pause:'Pause',resume:'Weiter',tdClear:'Löschen',
+ short:'⚡ Kurzschluss: +24 V ist ohne Verbraucher mit 0 V verbunden! (Sicherung – alles aus.)',osc:'Schaltung ist instabil – ein Relais schaltet sich selbst ab und flattert.',noCoil:'Zum Kontakt {0} gibt es keine Spule {0}.',
+ lesson:'Lektion',task:'Aufgabe',check:'Prüfen',sol:'Lösung',reset:'Neu',confSol:'Deine Schaltung durch die Lösung ersetzen?',confClear:'Ganzen Plan leeren?',confReset:'Neu anfangen? Die aktuelle Schaltung geht verloren.',
+ pass:'✔ Alles richtig! Aufgabe gelöst.',fail:'✘ Noch nicht – schau dir den letzten Schritt an.',missing:'Im Plan fehlt {0}.',
+ step:'Schritt',pressed:'gedrückt',released:'losgelassen',ON:'AN',OFF:'AUS',expect:'erwartet',is:'ist',posIn:'eingefahren',posOut:'ausgefahren',went:'ganz ausgefahren',notWent:'nicht ganz ausgefahren',shortT:'Kurzschluss!',start:'Start',
+ dlgT:'Bauteil-Eigenschaften',tag:'Kennzeichen',type:'Typ',latch:'Schalter – rastend (sonst Taster)',mode:'Relaisart',modeN:'normales Relais / Schütz',modeOn:'einschaltverzögert ☒',modeOff:'ausschaltverzögert ■',time:'Zeit T in Sekunden',del:'Löschen',ok:'OK',cancel:'Abbrechen',
+ plugT:'Steckplan für den Festo EduTrainer',plugEmpty:'Der Plan ist leer – zeichne zuerst oder öffne eine Lektion.',net:'Netz',from:'von',to:'nach',cables:'Kabel',devices:'Was wo am Brett',openEnd:'Offenes Ende: {0} führt nirgendwohin.',over:'{0}: So viele Kontakte hat das Festo-Modul nicht ({1}).',
+ plugTips:'<b>Reihenfolge am Brett:</b> 1) Netzteil aus. 2) Alle roten 24-V- und alle blauen 0-V-Buchsen der Module mit Brücken verbinden. 3) Kabel nach der Liste von oben nach unten stecken und abhaken. 4) Kontrollieren, erst dann einschalten. „+24 V“ = beliebige rote Buchse, „0 V“ = beliebige blaue.',
+ dev_in:'Signaleingabe-Modul: Taster/Schalter (13/14, 23/24 = Schließer, 31/32, 41/42 = Öffner)',dev_k:'Relais-Modul: Spule A1/A2, Wechsler: x1 Mitte, x2 Öffner, x4 Schließer',dev_kt:'Zeitrelais-Modul: A1/A2, x7/x8 Schließer, x5/x6 Öffner; Zeit am Drehknopf: {0} s; Art: {1}',dev_h:'Leuchtmelder X1/X2',dev_m:'Magnetspule am Ventil – ebenfalls 24 V / 0 V',dev_b:'Grenztaster (Rollenhebel): 1 Mitte, 2 Öffner, 4 Schließer',
+ lang:'Sprache',saved:'Meine Schaltungen',saveQ:'Name der Schaltung:',load:'Öffnen',del2:'Löschen',noSaved:'Noch nichts gespeichert. „Speichern“ findest du im Tab „Schaltplan“.',exp:'Export',imp:'Import',copy:'Kopieren',copied:'Kopiert',dl:'Datei laden',impHint:'Schaltungstext (JSON) hier einfügen oder Datei wählen:',impOk:'Laden',impBad:'Schaltung konnte nicht gelesen werden.',
+ install:'<b>Als App aufs iPad:</b> Seite in Safari öffnen → Teilen-Knopf (Quadrat mit Pfeil, oben rechts neben der Adressleiste) → „Zum Home-Bildschirm“. Nach dem ersten Start mit Internet läuft sie auch offline. Schaltungen bleiben nur auf diesem Gerät.',
+ about:'Schalt-Trainer {0}. Lernprogramm – immer am echten Brett nachprüfen und auf die Lehrkraft hören.'},
+en:{tabLearn:'Learn',tabWork:'Circuit',tabTasks:'Tasks',tabPlug:'Wiring list',tabSet:'Settings',
+ learnIntro:'Pick a lesson – the circuit opens in the simulator. Press the buttons in the control panel (or the S contacts in the diagram) and watch the current: red = +24 V, blue = 0 V, grey = floating.',
+ tasksIntro:'Build the circuit yourself using the names in the task (S1, K1, H1 …). “Check” runs an automatic test.',
+ hand:'Operate',edit:'Edit',wire:'Wire',link:'Bridge',no:'NO contact',nc:'NC contact',coil:'Relay',on:'On-delay',off:'Off-delay',lamp:'Lamp',valve:'Valve',erase:'Eraser',
+ undo:'↶ Undo',clear:'Clear',save:'Save',cols:'Paths',rows:'Rows',
+ h_hand:'Tap S contacts in the diagram or the buttons in the panel. Two fingers press two buttons at once.',h_edit:'Tap a part to change its name, type or time.',h_wire:'Tap cells or drag – wire.',h_link:'Tap the line between two current paths – bridge (branch/parallel). Dragging works too.',h_place:'Choose a name above, then tap a cell.',h_erase:'Tap a part or bridge, or drag.',
+ tagFor:'Name:',custom:'Custom…',customQ:'Part name (e.g. S4, K5, H3):',
+ panel:'Control panel',inputs:'Push buttons / switches',lamps:'Lamps',relays:'Relays',cyls:'Cylinders',noInputs:'No buttons yet – place a contact named S1.',taster:'Push btn',schalter:'Switch',
+ tdT:'Timing diagram',pause:'Pause',resume:'Resume',tdClear:'Clear',
+ short:'⚡ Short circuit: +24 V connected to 0 V without a load! (Fuse – everything off.)',osc:'Circuit is unstable – a relay switches itself off and chatters.',noCoil:'Contact {0} has no coil {0}.',
+ lesson:'Lesson',task:'Task',check:'Check',sol:'Solution',reset:'Restart',confSol:'Replace your circuit with the solution?',confClear:'Clear the whole circuit?',confReset:'Start over? Your circuit will be lost.',
+ pass:'✔ All correct! Task solved.',fail:'✘ Not yet – look at the last step.',missing:'{0} is missing.',
+ step:'Step',pressed:'pressed',released:'released',ON:'ON',OFF:'OFF',expect:'expected',is:'is',posIn:'retracted',posOut:'extended',went:'fully extended',notWent:'not fully extended',shortT:'short circuit!',start:'start',
+ dlgT:'Part properties',tag:'Name',type:'Type',latch:'Latching switch (else push button)',mode:'Relay type',modeN:'normal relay / contactor',modeOn:'on-delay ☒',modeOff:'off-delay ■',time:'Time T in seconds',del:'Delete',ok:'OK',cancel:'Cancel',
+ plugT:'Wiring list for the Festo EduTrainer',plugEmpty:'The circuit is empty.',net:'Net',from:'from',to:'to',cables:'Cables',devices:'What is where on the board',openEnd:'Open end: {0} leads nowhere.',over:'{0}: the Festo module has fewer contacts ({1}).',
+ plugTips:'<b>Order:</b> 1) Power supply off. 2) Bridge all red 24 V and all blue 0 V sockets between the modules. 3) Plug cables in list order and tick them. 4) Check, then switch on. “+24 V” = any red socket, “0 V” = any blue one.',
+ dev_in:'Signal input module: buttons (13/14, 23/24 = NO, 31/32, 41/42 = NC)',dev_k:'Relay module: coil A1/A2, changeover: x1 common, x2 NC, x4 NO',dev_kt:'Timer module: A1/A2, x7/x8 NO, x5/x6 NC; time knob: {0} s; type: {1}',dev_h:'Indicator lamp X1/X2',dev_m:'Valve solenoid – also 24 V / 0 V',dev_b:'Limit switch (roller lever): 1 common, 2 NC, 4 NO',
+ lang:'Language',saved:'My circuits',saveQ:'Circuit name:',load:'Open',del2:'Delete',noSaved:'Nothing saved yet.',exp:'Export',imp:'Import',copy:'Copy',copied:'Copied',dl:'Download file',impHint:'Paste circuit text (JSON) or choose a file:',impOk:'Load',impBad:'Could not read the circuit.',
+ install:'<b>As an app on iPad:</b> open in Safari → Share button (square with arrow, top right next to the address bar) → “Add to Home Screen”. After the first start online it also works offline. Circuits stay on this device only.',
+ about:'Schalt-Trainer {0}. A learning tool – always verify on the real board.'}
+};
+let LANG=LS.get('lang',null)||(()=>{const l=(navigator.language||'en').slice(0,2);return l==='ru'||l==='uk'?'ru':l==='de'?'de':'en'})();
+const t=k=>(I18N[LANG]&&I18N[LANG][k])??I18N.en[k]??k;
+const L=o=>o?(o[LANG]??o.de??o.en):'';
+const md=s=>'<p>'+esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>')+'</p>';
+
+/* ================= circuit model ================= */
+const newCircuit=(cols=8,rows=5)=>({cols,rows,cells:{},links:{},latch:{}});
+function C(rows,spec,links=[],latch=[],cols){
+ const k=newCircuit(cols||Math.max(spec.length+1,4),rows);
+ spec.forEach((col,c)=>col.forEach((s,r)=>{if(!s)return;const p=s.split(' '),ty=p[0];let cell;
+  if(ty==='w')cell={t:'w'};else if(ty==='on'||ty==='off'||ty==='coil')cell={t:'coil',tag:p[1],mode:ty==='coil'?'n':ty,time:+(p[2]||3)};else cell={t:ty,tag:p[1]};
+  k.cells[r+','+c]=cell}));
+ links.forEach(([r,c])=>k.links[r+','+c]=1);latch.forEach(s=>k.latch[s]=1);return k}
+const tagKind=tag=>!tag?'none':/^\d+B[12]$/i.test(tag)?'sensor':/^[SB]/i.test(tag)?'input':'relay';
+const isContact=c=>c&&(c.t==='no'||c.t==='nc');
+const isLoad=c=>c&&(c.t==='coil'||c.t==='lamp'||c.t==='valve');
+const cylOfValve=tag=>{const m=/^(\d+)M/i.exec(tag||'');return m?m[1]:null};
+
+class UF{constructor(n){this.p=new Int32Array(n);for(let i=0;i<n;i++)this.p[i]=i}f(x){while(this.p[x]!==x){this.p[x]=this.p[this.p[x]];x=this.p[x]}return x}u(a,b){a=this.f(a);b=this.f(b);if(a!==b)this.p[a]=b}}
+function topo(circ){
+ const cols=circ.cols,rows=circ.rows,N=(r,c)=>r*cols+c,n=(rows+1)*cols;
+ const elems=[];for(const k in circ.cells){const [r,c]=k.split(',').map(Number);if(r>=rows||c>=cols)continue;elems.push({r,c,key:k,cell:circ.cells[k],a:N(r,c),b:N(r+1,c)})}
+ elems.sort((x,y)=>x.c-y.c||x.r-y.r);
+ const links=[];for(const k in circ.links){const [r,c]=k.split(',').map(Number);if(r<1||r>=rows||c>=cols-1)continue;links.push([N(r,c),N(r,c+1)])}
+ return {cols,rows,N,n,TOP:n,BOT:n+1,elems,links}}
+function baseUF(T,cond){
+ const uf=new UF(T.n+2);
+ for(let c=0;c<T.cols;c++){uf.u(T.N(0,c),T.TOP);uf.u(T.N(T.rows,c),T.BOT)}
+ for(const [a,b] of T.links)uf.u(a,b);
+ for(const e of T.elems){const ty=e.cell.t;if(ty==='w'||(isContact(e.cell)&&cond(e.cell)))uf.u(e.a,e.b)}
+ return uf}
+
+/* terminal numbering, Festo style */
+function numbering(circ){
+ const T=topo(circ),terms={},cnt={};
+ for(const e of T.elems){const cell=e.cell,tag=cell.tag;
+  if(isContact(cell)){const q=cnt[tag]||(cnt[tag]={no:0,nc:0,co:0,kind:tagKind(tag)});let a,b;const no=cell.t==='no';
+   if(q.kind==='sensor'){q.co++;a='1';b=no?'4':'2'}
+   else if(q.kind==='input'||/^KT/i.test(tag)){const f=q.kind==='input'?(no?['3','4']:['1','2']):(no?['7','8']:['5','6']);const n=no?++q.no:2+(++q.nc);a=n+f[0];b=n+f[1]}
+   else{const n=++q.co;a=n+'1';b=n+(no?'4':'2')}
+   terms[e.key]={a,b}}
+  else if(cell.t==='coil'||cell.t==='valve')terms[e.key]={a:'A1',b:'A2'};
+  else if(cell.t==='lamp')terms[e.key]={a:'X1',b:'X2'}}
+ return {terms,cnt}}
+
+/* ================= simulator ================= */
+const CYL_T=1.2;
+class Sim{
+ constructor(circ){this.inputs={};this.relays={};this.cyls={};this.time=0;this.setCircuit(circ)}
+ setCircuit(circ){
+  this.circ=circ;this.T=topo(circ);const rel={},cyl={};
+  for(const e of this.T.elems){const c=e.cell;
+   if(c.t==='coil'&&c.tag&&!rel[c.tag]){const o=this.relays[c.tag]||{};rel[c.tag]={mode:c.mode||'n',T:+c.time||0,coil:!!o.coil,out:!!o.out,tmr:o.tmr||0,held:!!o.held}}
+   let id=c.t==='valve'?cylOfValve(c.tag):null;
+   if(isContact(c)){const m=/^(\d+)B[12]$/i.exec(c.tag||'');if(m)id=m[1]}
+   if(id&&!cyl[id])cyl[id]=this.cyls[id]||{pos:0,max:0}}
+  this.relays=rel;this.cyls=cyl;this.solve()}
+ act(tag){const k=tagKind(tag);
+  if(k==='input')return !!this.inputs[tag];
+  if(k==='sensor'){const m=/^(\d+)B([12])$/i.exec(tag),cy=this.cyls[m[1]],p=cy?cy.pos:0;return m[2]==='1'?p<0.03:p>0.97}
+  const r=this.relays[tag];return !!(r&&r.out)}
+ relOut(r){
+  if(r.mode==='on')return r.coil&&r.tmr>=r.T-1e-9;
+  if(r.mode==='off'){if(r.coil){r.held=true;return true}if(r.held&&r.tmr<r.T)return true;r.held=false;return false}
+  return r.coil}
+ solve(){
+  const T=this.T;let res,it=0;this.osc=false;
+  for(;it<40;it++){
+   const uf=baseUF(T,c=>{const a=this.act(c.tag);return c.t==='no'?a:!a});
+   const top=uf.f(T.TOP),bot=uf.f(T.BOT),short=top===bot;
+   const coilOn={},loadOn={},lampOn={},valveOn={};
+   for(const e of T.elems){const ty=e.cell.t;if(!isLoad(e.cell))continue;
+    const on=!short&&uf.f(e.a)===top&&uf.f(e.b)===bot;loadOn[e.key]=on;
+    if(on&&e.cell.tag){(ty==='coil'?coilOn:ty==='lamp'?lampOn:valveOn)[e.cell.tag]=true}}
+   let ch=false;
+   for(const tag in this.relays){const r=this.relays[tag];r.coil=!!coilOn[tag];const o=this.relOut(r);if(o!==r.out){r.out=o;ch=true}}
+   res={uf,top,bot,short,loadOn,lampOn,valveOn,coilOn};
+   if(!ch)break}
+  if(it>=40)this.osc=true;
+  this.res=res}
+ step(dt){
+  this.time+=dt;
+  for(const tag in this.relays){const r=this.relays[tag];
+   if(r.mode==='on')r.tmr=r.coil?r.tmr+dt:0;else if(r.mode==='off')r.tmr=r.coil?0:r.tmr+dt}
+  for(const id in this.cyls){const cy=this.cyls[id];let on=false;for(const tag in this.res.valveOn)if(cylOfValve(tag)===id)on=true;
+   cy.pos=on?Math.min(1,cy.pos+dt/CYL_T):Math.max(0,cy.pos-dt/CYL_T);cy.max=Math.max(cy.max,cy.pos)}
+  this.solve()}
+ sig(key){
+  if(key.endsWith('~')){const r=this.relays[key.slice(0,-1)];return r&&r.coil?1:0}
+  if(this.relays[key])return this.relays[key].out?1:0;
+  const m=/^(\d+)A\d*$/i.exec(key);if(m)return this.cyls[m[1]]?this.cyls[m[1]].pos:0;
+  if(this.res.lampOn[key]||this.res.valveOn[key])return 1;
+  const k=tagKind(key);if(k==='input'||k==='sensor')return this.act(key)?1:0;
+  return 0}
+}
+
+/* ================= lessons ================= */
+const LP=[['no K1','w','lamp H1','w']]; // lamp path helper
+const LESSONS=[
+{id:'plan',t:{ru:'Как читать Stromlaufplan',de:'Stromlaufplan lesen',en:'Reading a circuit diagram'},
+ c:()=>C(3,[['w','lamp H1','w'],['no S1','lamp H2','w']]),
+ x:{ru:'Сверху — шина **+24 V** (красная), снизу — **0 V** (синяя). Между ними вертикальные **токовые пути** (Strompfade), пронумерованы 1, 2, 3… Ток идёт сверху вниз: от +24 V через контакты к **потребителю** (лампа, катушка) и дальше к 0 V.\n\nПровода окрашены по потенциалу: **красный** = соединено с +24 V, **синий** = с 0 V, **серый** = «висит». Потребитель работает, только если сверху у него красный, а снизу синий. Толстая линия = здесь реально течёт ток.\n\nПопробуй: H1 горит всегда (путь 1 замкнут проводом). Нажми **S1** в пульте справа — загорится H2.',
+  de:'Oben liegt die Schiene **+24 V** (rot), unten **0 V** (blau). Dazwischen laufen senkrechte **Strompfade**, nummeriert 1, 2, 3 … Der Strom fließt von oben nach unten: von +24 V über Kontakte zum **Verbraucher** (Lampe, Spule) und weiter zu 0 V.\n\nLeitungen sind nach Potential gefärbt: **rot** = mit +24 V verbunden, **blau** = mit 0 V, **grau** = hängt in der Luft. Ein Verbraucher arbeitet nur, wenn oben rot und unten blau anliegt. Dicke Linie = hier fließt wirklich Strom.\n\nProbier\'s: H1 leuchtet immer (Pfad 1 ist durch eine Leitung geschlossen). Drück **S1** im Bedienfeld – H2 geht an.',
+  en:'**+24 V** rail on top (red), **0 V** at the bottom (blue). Vertical **current paths** in between, numbered 1, 2, 3 … Current flows top to bottom: from +24 V through contacts to a **load** (lamp, coil) and on to 0 V.\n\nWires are coloured by potential: red = +24 V, blue = 0 V, grey = floating. A load works only with red on top and blue below. Thick line = current flows here.\n\nTry it: H1 is always on. Press **S1** – H2 lights.'}},
+{id:'nonc',t:{ru:'Schließer и Öffner',de:'Schließer und Öffner',en:'NO and NC contacts'},
+ c:()=>C(3,[['no S1','lamp H1','w'],['nc S1','lamp H2','w']]),
+ x:{ru:'**Schließer** (замыкающий, NO): в покое разомкнут, при нажатии замыкается. Номера клемм оканчиваются на **3–4** (13/14, 23/24).\n\n**Öffner** (размыкающий, NC): в покое замкнут, при нажатии размыкается. Номера на **1–2** (у кнопок Festo — 31/32 и 41/42).\n\nПервая цифра — порядковый номер контакта, вторая — его функция. У одной кнопки S1 есть оба вида: Schließer зажигает H1, Öffner гасит H2.\n\nВажно: в плане все контакты рисуют **в покое** (ничего не нажато, реле без тока).',
+  de:'**Schließer** (NO): in Ruhe offen, betätigt geschlossen. Anschlüsse enden auf **3–4** (13/14, 23/24).\n\n**Öffner** (NC): in Ruhe geschlossen, betätigt offen. Anschlüsse enden auf **1–2** (am Festo-Taster 31/32 und 41/42).\n\nErste Ziffer = Ordnungsziffer, zweite = Funktionsziffer. Ein Taster S1 hat beide: der Schließer schaltet H1 ein, der Öffner schaltet H2 aus.\n\nWichtig: Im Plan sind alle Kontakte **in Ruhestellung** gezeichnet (nichts gedrückt, Relais stromlos).',
+  en:'**NO contact** (Schließer): open at rest, closes when actuated. Terminals end in **3–4** (13/14).\n\n**NC contact** (Öffner): closed at rest, opens when actuated. Terminals end in **1–2** (Festo buttons: 31/32).\n\nOne button S1 has both: the NO switches H1 on, the NC switches H2 off. Diagrams always show contacts at rest.'}},
+{id:'relay',t:{ru:'Реле: катушка и контакты',de:'Relais: Spule und Kontakte',en:'Relay: coil and contacts'},
+ c:()=>C(3,[['no S1','coil K1','w'],['no K1','lamp H1','w'],['nc K1','lamp H2','w']]),
+ x:{ru:'Реле = **катушка + контакты**. Катушка (прямоугольник, клеммы **A1** сверху, **A2** снизу) стоит в одном токовом пути, а её контакты — в других. У контактов то же имя, что у катушки (**K1**) — так видно, кому они принадлежат.\n\nКогда на катушке A1 = +24 V и A2 = 0 V, реле **срабатывает**: все Schließer K1 замыкаются, все Öffner K1 размыкаются.\n\nНа модуле реле Festo у каждого реле 4 переключающих контакта (**Wechsler**): x1 — общий (середина), x2 — Öffner, x4 — Schließer. Например **11–14** = Schließer, **21–22** = Öffner.\n\nНажми S1: K1 срабатывает, H1 загорается, H2 гаснет. Слева — Steuerstromkreis (управление), справа — то, чем управляем.',
+  de:'Relais = **Spule + Kontakte**. Die Spule (Rechteck, **A1** oben, **A2** unten) sitzt in einem Strompfad, ihre Kontakte in anderen. Die Kontakte tragen das Kennzeichen der Spule (**K1**).\n\nLiegt an A1 +24 V und an A2 0 V, **zieht das Relais an**: alle Schließer K1 schließen, alle Öffner K1 öffnen.\n\nAm Festo-Relaismodul hat jedes Relais 4 **Wechsler**: x1 = Mitte, x2 = Öffner, x4 = Schließer. Also **11–14** = Schließer, **21–22** = Öffner.\n\nDrück S1: K1 zieht an, H1 an, H2 aus. Links der Steuerstromkreis, rechts das, was gesteuert wird.',
+  en:'A relay = **coil + contacts**. The coil (box, **A1** top, **A2** bottom) sits in one path, its contacts in others, all named like the coil (**K1**).\n\nWith +24 V on A1 and 0 V on A2 the relay **picks up**: all K1 NO contacts close, all K1 NC contacts open.\n\nFesto relay module: 4 changeover contacts per relay: x1 common, x2 NC, x4 NO (11–14 = NO, 21–22 = NC).'}},
+{id:'logic',t:{ru:'Последовательно и параллельно (UND / ODER)',de:'Reihe und parallel (UND / ODER)',en:'Series and parallel (AND / OR)'},
+ c:()=>C(3,[['no S1','no S2','lamp H1'],['no S1','w','lamp H2'],['no S2']],[[1,1]]),
+ x:{ru:'**Последовательно** (Reihenschaltung) = **UND**: H1 горит, только если нажаты S1 **и** S2.\n\n**Параллельно** (Parallelschaltung) = **ODER**: H2 горит, если нажат S1 **или** S2.\n\nПараллельную ветку делают инструментом **Перемычка** — это горизонтальное соединение между путями (точка = узел). Попробуй нажать кнопки по одной и обе сразу (двумя пальцами).',
+  de:'**Reihenschaltung** = **UND**: H1 leuchtet nur, wenn S1 **und** S2 gedrückt sind.\n\n**Parallelschaltung** = **ODER**: H2 leuchtet, wenn S1 **oder** S2 gedrückt ist.\n\nDen Parallelzweig baust du mit dem Werkzeug **Brücke** – eine waagrechte Verbindung zwischen Pfaden (Punkt = Knoten). Drück die Taster einzeln und zusammen (zwei Finger).',
+  en:'**Series** = **AND**: H1 lights only with S1 **and** S2.\n\n**Parallel** = **OR**: H2 lights with S1 **or** S2.\n\nBuild the parallel branch with the **Bridge** tool.'}},
+{id:'ausdom',t:{ru:'Selbsthaltung aus-dominant (Lösung 1)',de:'Selbsthaltung AUS-dominant (Lösung 1)',en:'Latching circuit, OFF-dominant'},
+ c:()=>C(4,[['no S1','nc S0','coil K1','w'],['no K1'],[],...LP],[[1,0]]),
+ x:{ru:'Проблема: Taster пружинит назад — отпустил, и ток пропал. Решение — **Selbsthaltung** (самоподхват): параллельно S1 ставим **Schließer самого реле K1**. Нажал S1 → K1 срабатывает → контакт K1 обходит S1 → отпускаешь S1, а K1 держит себя сам.\n\nВыключение — **Öffner S0** последовательно: нажал S0 → цепь разорвана → K1 отпускает → самоподхват исчез.\n\n**Aus-dominant** (у тебя «Lösung 1»): S0 стоит **после** параллели (S1 ∥ K1). Нажать S1 и S0 вместе → побеждает **AUS**. Это стандарт — так безопаснее.\n\nСмотри Zeitdiagramm внизу: S1 — короткий импульс, а K1 остаётся включённым до нажатия S0. (В конспекте реле называется Q1 — это то же самое.)',
+  de:'Problem: Ein Taster federt zurück – loslassen, Strom weg. Lösung: **Selbsthaltung**. Parallel zu S1 sitzt ein **Schließer von K1 selbst**. S1 drücken → K1 zieht an → K1-Kontakt überbrückt S1 → S1 loslassen, K1 hält sich selbst.\n\nAusschalten mit **Öffner S0** in Reihe: S0 drücken → Kreis offen → K1 fällt ab → Selbsthaltung weg.\n\n**AUS-dominant** (deine „Lösung 1“): S0 liegt **hinter** der Parallelschaltung (S1 ∥ K1). S1 und S0 gleichzeitig → **AUS gewinnt**. Das ist der Standard, weil sicherer.\n\nIm Zeitdiagramm unten siehst du: S1 ist nur ein kurzer Impuls, K1 bleibt an, bis S0 kommt. (In deinen Notizen heißt das Relais Q1.)',
+  en:'A push button springs back. **Self-holding**: put a **NO contact of K1** parallel to S1. Press S1 → K1 picks up → K1 bridges S1 → K1 holds itself.\n\nOff with the **NC S0** in series. **OFF-dominant**: S0 sits after the parallel block, so pressing S1 and S0 together → OFF wins. Watch the timing diagram.'}},
+{id:'eindom',t:{ru:'Selbsthaltung ein-dominant (Lösung 2)',de:'Selbsthaltung EIN-dominant (Lösung 2)',en:'Latching circuit, ON-dominant'},
+ c:()=>C(4,[['no S1','w','coil K1','w'],['nc S0','no K1'],[],...LP],[[2,0]]),
+ x:{ru:'«Lösung 2»: Öffner **S0 стоит только в ветке самоподхвата** — последовательно с контактом K1. А S1 подключён прямо к катушке.\n\nНажмёшь S1 и S0 вместе — ток идёт через S1 напрямую, K1 включён: побеждает **EIN**.\n\nПроверь: зажми S0, потом нажми S1 — K1 срабатывает. Отпусти S1 (S0 ещё нажат) — K1 отпускает, потому что S0 разорвал самоподхват.\n\nСравни с уроком «aus-dominant»: та же деталь, другое место S0 — и другое поведение. Ein-dominant применяют редко (когда важнее, чтобы что-то точно работало).',
+  de:'„Lösung 2“: Der Öffner **S0 liegt nur im Selbsthaltezweig** – in Reihe mit dem K1-Kontakt. S1 geht direkt auf die Spule.\n\nS1 und S0 gleichzeitig → Strom fließt direkt über S1, K1 ist an: **EIN gewinnt**.\n\nTeste: S0 festhalten, dann S1 drücken – K1 zieht an. S1 loslassen (S0 noch gedrückt) – K1 fällt ab, weil S0 die Selbsthaltung unterbricht.\n\nVergleiche mit „AUS-dominant“: gleiche Bauteile, anderer Platz für S0 – anderes Verhalten. EIN-dominant ist selten (wenn etwas unbedingt laufen muss).',
+  en:'Here the **NC S0 is only in the holding branch**, S1 goes straight to the coil. Press both → **ON wins**.\n\nHold S0, press S1 → K1 on; release S1 while S0 is held → K1 drops out.'}},
+{id:'tein',t:{ru:'Zeitrelais einschaltverzögert',de:'Zeitrelais einschaltverzögert',en:'On-delay timer relay'},
+ c:()=>C(3,[['no S1','on KT1 2','w'],['no KT1','lamp H1','w']],[],['S1']),
+ x:{ru:'**Einschaltverzögert** (ansprechverzögert): катушку KT1 включили — контакты срабатывают только **через время T**. Выключили — контакты возвращаются **сразу**.\n\nСимвол: катушка с дополнительным квадратом **с крестом ☒**. Контакты таймера на Festo: **17/18, 27/28** (Schließer), **35/36, 45/46** (Öffner).\n\nS1 здесь — **Schalter** (фиксируется, квадратная кнопка), как в твоём конспекте. Включи S1: H1 загорится через 2 s. Выключи — H1 гаснет сразу. Выключишь раньше 2 s — H1 вообще не загорится.\n\nВремя меняется инструментом **Изменить** (коснись катушки KT1). В Zeitdiagramm видна строка «KT1~» — это катушка, и «KT1» — его контакт.',
+  de:'**Einschaltverzögert** (ansprechverzögert): Spule KT1 an → Kontakte schalten erst **nach der Zeit T**. Spule aus → Kontakte fallen **sofort** zurück.\n\nSymbol: Spule mit Zusatzkästchen **mit Kreuz ☒**. Festo-Zeitrelais: **17/18, 27/28** (Schließer), **35/36, 45/46** (Öffner).\n\nS1 ist hier ein **Schalter** (rastend, eckiger Knopf), wie in deinen Notizen. S1 ein: H1 nach 2 s an. S1 aus: H1 sofort aus. Schaltest du vor 2 s aus, geht H1 gar nicht an.\n\nZeit mit **Ändern** (KT1-Spule antippen). Im Zeitdiagramm ist „KT1~“ die Spule und „KT1“ der Kontakt.',
+  en:'**On-delay**: coil on → contacts switch only **after T**; coil off → contacts return **immediately**. Symbol: extra box with a cross ☒. Festo timer: 17/18, 27/28 NO; 35/36, 45/46 NC.\n\nS1 is a latching switch. Switch on: H1 lights after 2 s.'}},
+{id:'taus',t:{ru:'Zeitrelais ausschaltverzögert',de:'Zeitrelais ausschaltverzögert',en:'Off-delay timer relay'},
+ c:()=>C(3,[['no S1','off KT1 10','w'],['no KT1','lamp H1','w']],[],['S1']),
+ x:{ru:'**Ausschaltverzögert** (abfallverzögert): катушку включили — контакты срабатывают **сразу**. Выключили — контакты держатся ещё **время T**, потом возвращаются.\n\nСимвол: катушка с дополнительным **закрашенным квадратом ■**.\n\nВключи S1 → H1 горит сразу. Выключи S1 → H1 горит ещё 10 s (как в конспекте), потом гаснет. Из жизни: свет на лестнице, вентилятор в ванной.',
+  de:'**Ausschaltverzögert** (abfallverzögert): Spule an → Kontakte schalten **sofort**. Spule aus → Kontakte bleiben noch **die Zeit T**, dann zurück.\n\nSymbol: Zusatzkästchen **schwarz gefüllt ■**.\n\nS1 ein → H1 sofort an. S1 aus → H1 bleibt noch 10 s an (wie in deinen Notizen). Beispiel: Treppenhauslicht, Badlüfter.',
+  en:'**Off-delay**: coil on → contacts switch **immediately**; coil off → contacts stay for **T**, then return. Symbol: filled box ■. Switch S1 off and H1 stays on for 10 s.'}},
+{id:'verr',t:{ru:'Verriegelung (взаимная блокировка)',de:'Verriegelung (Wendeschaltung)',en:'Interlocking'},
+ c:()=>C(5,[['nc S0','no S1','nc K2','coil K1','w'],['','no K1'],['','no S2','nc K1','coil K2','w'],['','no K2'],[],['no K1','w','w','lamp H1','w'],['no K2','w','w','lamp H2','w']],[[1,0],[1,1],[1,2],[2,0],[2,2]]),
+ x:{ru:'Две катушки, которые **никогда** не должны работать вместе (мотор влево/вправо). Решение — **Verriegelung**: Öffner K2 последовательно в путь K1, Öffner K1 — в путь K2.\n\nПока K1 включён, его Öffner разомкнут, и K2 включить нельзя — и наоборот. Чтобы сменить направление — сначала **S0** (стоп).\n\nОба пути с самоподхватом и общим S0 вверху. Попробуй: S1, потом S2 — ничего не изменится. S0, потом S2 — работает K2.',
+  de:'Zwei Spulen, die **nie** gleichzeitig dürfen (Motor links/rechts). Lösung **Verriegelung**: Öffner K2 in Reihe zum Pfad von K1, Öffner K1 zum Pfad von K2.\n\nSolange K1 an ist, ist sein Öffner offen – K2 kann nicht anziehen, und umgekehrt. Richtungswechsel nur über **S0** (Halt).\n\nBeide Pfade mit Selbsthaltung, gemeinsames S0 oben. Probier: S1, dann S2 – nichts passiert. S0, dann S2 – K2 läuft.',
+  en:'Two coils that must **never** be on together. **Interlock**: NC K2 in the K1 path, NC K1 in the K2 path. To change over press **S0** first.'}},
+{id:'pneu',t:{ru:'Электропневматика: клапан и цилиндр',de:'Elektropneumatik: Ventil und Zylinder',en:'Electro-pneumatics: valve and cylinder'},
+ c:()=>C(3,[['no S1','valve 1M1','w'],['no 1B1','lamp H1','w'],['no 1B2','lamp H2','w']]),
+ x:{ru:'Магнитный клапан **1M1** (5/2, моностабильный, с пружиной) управляет цилиндром **1A1**: катушка под током → шток выдвигается; ток пропал → пружина возвращает клапан, шток задвигается.\n\nКонцевые выключатели: **1B1** — цилиндр задвинут, **1B2** — выдвинут. Их контакты срабатывают в конечном положении (Rollenhebel: 1 общий, 2 Öffner, 4 Schließer).\n\nЗдесь Tippbetrieb: держишь S1 — шток едет вперёд, отпустил — назад. H1/H2 показывают 1B1/1B2. Именование в приложении: клапан **xM1** двигает цилиндр **xA1**, датчики **xB1** (задвинут) и **xB2** (выдвинут).',
+  de:'Das Magnetventil **1M1** (5/2-Wege, monostabil, Federrückstellung) steuert den Zylinder **1A1**: Spule bestromt → Kolbenstange fährt aus; Strom weg → Feder schaltet zurück, Zylinder fährt ein.\n\nGrenztaster: **1B1** = eingefahren, **1B2** = ausgefahren. Ihre Kontakte schalten in der Endlage (Rollenhebel: 1 Mitte, 2 Öffner, 4 Schließer).\n\nTippbetrieb: S1 halten – ausfahren, loslassen – einfahren. H1/H2 zeigen 1B1/1B2. In der App gilt: Ventil **xM1** bewegt Zylinder **xA1**, Sensoren **xB1** (eingefahren) und **xB2** (ausgefahren).',
+  en:'Solenoid valve **1M1** (5/2, spring return) drives cylinder **1A1**: energised → extends, de-energised → retracts. Limit switches **1B1** (retracted) and **1B2** (extended). Naming: valve xM1 moves cylinder xA1, sensors xB1/xB2.'}},
+{id:'ruck',t:{ru:'Цилиндр: автоматический возврат',de:'Zylinder: automatischer Rückhub',en:'Cylinder: automatic return'},
+ c:()=>C(4,[['no S1','nc 1B2','coil K1','w'],['no K1'],['no K1','w','valve 1M1','w']],[[1,0]]),
+ x:{ru:'Короткое нажатие S1 → K1 с самоподхватом → 1M1 → цилиндр выдвигается. В конце он нажимает **1B2**: Öffner 1B2 в пути K1 разрывает самоподхват → K1 отпускает → клапан переключается → цилиндр **сам возвращается**.\n\nЭто базовый «один ход туда-обратно». В Zeitdiagramm видно, как 1A1 едет рампой туда и обратно.',
+  de:'Kurz S1 → K1 mit Selbsthaltung → 1M1 → Zylinder fährt aus. In der Endlage betätigt er **1B2**: Der Öffner 1B2 im K1-Pfad unterbricht die Selbsthaltung → K1 fällt ab → Ventil schaltet zurück → Zylinder fährt **selbst wieder ein**.\n\nDas ist der Grund-Einzelzyklus. Im Zeitdiagramm siehst du 1A1 als Rampe hin und zurück.',
+  en:'A short press on S1 → self-holding K1 → 1M1 → cylinder extends. At the end it actuates **1B2**, whose NC breaks the self-holding → K1 drops → cylinder **returns by itself**.'}},
+{id:'festo',t:{ru:'От плана к стенду Festo',de:'Vom Plan zum Festo-Brett',en:'From diagram to the Festo board'},
+ c:()=>C(4,[['no S1','nc S0','coil K1','w'],['no K1'],[],...LP],[[1,0]]),
+ x:{ru:'Как собрать схему на **Festo EduTrainer**:\n\n1. Netzteil **выключен**. Сначала перемычками соединить красные гнёзда 24 V и синие 0 V между всеми модулями (как на твоём фото).\n2. Открой вкладку **Steckplan**: приложение пронумеровало все клеммы и составило список кабелей. Один **Netz** = все клеммы с одним потенциалом.\n3. Втыкай кабели по списку сверху вниз и ставь галочки.\n4. Модули: **Signaleingabe** — кнопки (13/14, 23/24 Schließer; 31/32, 41/42 Öffner) и лампы; **Relais** — 3 реле по 4 Wechsler (x1 общий, x2 Öffner, x4 Schließer), катушка A1/A2; **Zeitrelais** — 2 таймера, время ставится ручкой.\n5. Проверь ещё раз, включи Netzteil, тестируй.\n\nСейчас загружен самоподхват — открой вкладку **Steckplan** вверху.',
+  de:'So baust du am **Festo EduTrainer**:\n\n1. Netzteil **aus**. Zuerst rote 24-V- und blaue 0-V-Buchsen aller Module mit Brücken verbinden (wie auf deinem Foto).\n2. Tab **Steckplan** öffnen: Die App hat alle Anschlüsse nummeriert und eine Kabelliste erstellt. Ein **Netz** = alle Anschlüsse mit gleichem Potential.\n3. Kabel nach der Liste von oben nach unten stecken und abhaken.\n4. Module: **Signaleingabe** – Taster (13/14, 23/24 Schließer; 31/32, 41/42 Öffner) und Leuchten; **Relais** – 3 Relais mit je 4 Wechslern (x1 Mitte, x2 Öffner, x4 Schließer), Spule A1/A2; **Zeitrelais** – 2 Zeitrelais, Zeit am Drehknopf.\n5. Nochmal kontrollieren, Netzteil ein, testen.\n\nGeladen ist die Selbsthaltung – öffne oben den Tab **Steckplan**.',
+  en:'On the **Festo EduTrainer**: power off, bridge all red 24 V and blue 0 V sockets, then plug the cables from the **Wiring list** tab one by one and tick them off. The self-holding circuit is loaded – open the Wiring list tab.'}}
+];
+
+/* ================= tasks ================= */
+const P=(tag,v)=>({in:{[tag]:v}});
+const TASKS=[
+{id:'t1',t:{ru:'Лампа от кнопки',de:'Lampe mit Taster',en:'Lamp with a button'},need:['S1','H1'],size:[4,3],
+ x:{ru:'Пока нажат Taster **S1**, горит лампа **H1**.',de:'Solange Taster **S1** gedrückt ist, leuchtet **H1**.',en:'While **S1** is pressed, **H1** is on.'},
+ steps:[{w:300,exp:{H1:0}},{in:{S1:1},exp:{H1:1}},{in:{S1:0},exp:{H1:0}}],sol:()=>C(3,[['no S1','lamp H1','w']])},
+{id:'t2',t:{ru:'Лампа гаснет при нажатии',de:'Lampe aus beim Drücken',en:'Lamp off when pressed'},need:['S1','H1'],size:[4,3],
+ x:{ru:'**H1** горит всегда, но гаснет, пока нажат **S1**.',de:'**H1** leuchtet immer, geht aber aus, solange **S1** gedrückt ist.',en:'**H1** is on, but off while **S1** is pressed.'},
+ steps:[{w:300,exp:{H1:1}},{in:{S1:1},exp:{H1:0}},{in:{S1:0},exp:{H1:1}}],sol:()=>C(3,[['nc S1','lamp H1','w']])},
+{id:'t3',t:{ru:'UND: две руки',de:'UND: Zweihandbedienung',en:'AND: two hands'},need:['S1','S2','H1'],size:[4,3],
+ x:{ru:'**H1** горит, только если нажаты **S1 и S2** одновременно.',de:'**H1** leuchtet nur, wenn **S1 und S2** gleichzeitig gedrückt sind.',en:'**H1** only with **S1 and S2** pressed.'},
+ steps:[{w:300,exp:{H1:0}},{in:{S1:1},exp:{H1:0}},{in:{S2:1},exp:{H1:1}},{in:{S1:0},exp:{H1:0}},{in:{S2:0},exp:{H1:0}}],sol:()=>C(3,[['no S1','no S2','lamp H1']])},
+{id:'t4',t:{ru:'ODER: две кнопки',de:'ODER: zwei Taster',en:'OR: two buttons'},need:['S1','S2','H1'],size:[4,3],
+ x:{ru:'**H1** горит, если нажат **S1 или S2** (или оба). Подсказка: инструмент «Перемычка».',de:'**H1** leuchtet bei **S1 oder S2** (oder beiden). Tipp: Werkzeug „Brücke“.',en:'**H1** with **S1 or S2**. Hint: Bridge tool.'},
+ steps:[{w:300,exp:{H1:0}},{in:{S1:1},exp:{H1:1}},{in:{S1:0},exp:{H1:0}},{in:{S2:1},exp:{H1:1}},{in:{S1:1},exp:{H1:1}},{in:{S1:0,S2:0},exp:{H1:0}}],sol:()=>C(3,[['no S1','w','lamp H1'],['no S2']],[[1,0]])},
+{id:'t5',t:{ru:'Реле переключает две лампы',de:'Relais schaltet zwei Lampen',en:'Relay switches two lamps'},need:['S1','K1','H1','H2'],size:[5,3],
+ x:{ru:'**S1** включает реле **K1**. Когда K1 сработал — горит **H1**, когда нет — горит **H2**. Лампы только через контакты K1!',de:'**S1** schaltet Relais **K1**. K1 an → **H1** leuchtet, K1 aus → **H2** leuchtet. Lampen nur über K1-Kontakte!',en:'**S1** drives **K1**. K1 on → **H1**, K1 off → **H2**. Lamps only via K1 contacts.'},
+ steps:[{w:300,exp:{K1:0,H1:0,H2:1}},{in:{S1:1},exp:{K1:1,H1:1,H2:0}},{in:{S1:0},exp:{K1:0,H1:0,H2:1}}],sol:()=>LESSONS[2].c()},
+{id:'t6',t:{ru:'Selbsthaltung aus-dominant',de:'Selbsthaltung AUS-dominant',en:'Self-holding, OFF-dominant'},need:['S0','S1','K1','H1'],size:[5,4],
+ x:{ru:'Taster **S1** (ein) включает **K1**, и K1 остаётся включённым после отпускания. Taster **S0** (aus) выключает. Если нажаты оба — K1 **выключен**. **H1** показывает K1.',de:'Taster **S1** (EIN) schaltet **K1** ein, K1 bleibt nach dem Loslassen an. Taster **S0** (AUS) schaltet aus. Beide gedrückt → K1 **aus**. **H1** zeigt K1 an.',en:'**S1** switches **K1** on and it stays on. **S0** switches off. Both pressed → **off**. **H1** shows K1.'},
+ steps:[{w:300,exp:{K1:0,H1:0}},{in:{S1:1},exp:{K1:1,H1:1}},{in:{S1:0},exp:{K1:1,H1:1}},{in:{S0:1},exp:{K1:0,H1:0}},{in:{S0:0},exp:{K1:0}},{in:{S0:1,S1:1},exp:{K1:0}},{in:{S0:0},exp:{K1:1}},{in:{S1:0},exp:{K1:1}},{in:{S0:1},exp:{K1:0}},{in:{S0:0},exp:{K1:0,H1:0}}],sol:()=>LESSONS[4].c()},
+{id:'t7',t:{ru:'Selbsthaltung ein-dominant',de:'Selbsthaltung EIN-dominant',en:'Self-holding, ON-dominant'},need:['S0','S1','K1','H1'],size:[5,4],
+ x:{ru:'Как предыдущее, но если нажаты **S1 и S0** вместе — K1 **включён**. Если потом отпустить S1 (S0 ещё нажат) — K1 выключается.',de:'Wie vorher, aber bei **S1 und S0** gleichzeitig ist K1 **an**. Lässt man dann S1 los (S0 noch gedrückt), fällt K1 ab.',en:'Like before, but with **S1 and S0** together K1 is **on**; releasing S1 while S0 is held switches it off.'},
+ steps:[{w:300,exp:{K1:0}},{in:{S1:1},exp:{K1:1,H1:1}},{in:{S1:0},exp:{K1:1}},{in:{S0:1},exp:{K1:0}},{in:{S0:0},exp:{K1:0}},{in:{S0:1,S1:1},exp:{K1:1}},{in:{S1:0},exp:{K1:0}},{in:{S0:0},exp:{K1:0,H1:0}}],sol:()=>LESSONS[5].c()},
+{id:'t8',t:{ru:'Einschaltverzögerung 3 s',de:'Einschaltverzögerung 3 s',en:'On-delay 3 s'},need:['S1','KT1','H1'],size:[4,3],latch:['S1'],
+ x:{ru:'**S1** — Schalter (фиксируется). После включения S1 лампа **H1** загорается через **3 s**. Выключил S1 — H1 сразу гаснет. Используй таймер **KT1** и поставь время 3.',de:'**S1** ist ein Schalter. Nach dem Einschalten leuchtet **H1** erst nach **3 s**. S1 aus → H1 sofort aus. Nimm Zeitrelais **KT1**, Zeit 3.',en:'**S1** is a switch. **H1** lights **3 s** after S1 is on, and goes off immediately with S1. Use timer **KT1**.'},
+ steps:[{w:300,exp:{H1:0}},{in:{S1:1},w:2500,exp:{H1:0}},{w:1000,exp:{H1:1}},{in:{S1:0},w:200,exp:{H1:0}},{in:{S1:1},w:1500},{in:{S1:0},w:2500,exp:{H1:0}}],sol:()=>C(3,[['no S1','on KT1 3','w'],['no KT1','lamp H1','w']],[],['S1'])},
+{id:'t9',t:{ru:'Ausschaltverzögerung 5 s',de:'Ausschaltverzögerung 5 s',en:'Off-delay 5 s'},need:['S1','KT1','H1'],size:[4,3],latch:['S1'],
+ x:{ru:'**S1** — Schalter. Включил — **H1** горит сразу. Выключил — H1 горит ещё **5 s** и гаснет.',de:'**S1** ist ein Schalter. Ein → **H1** sofort an. Aus → H1 noch **5 s** an, dann aus.',en:'**S1** is a switch. On → **H1** on at once. Off → H1 stays on for **5 s**.'},
+ steps:[{w:300,exp:{H1:0}},{in:{S1:1},w:300,exp:{H1:1}},{in:{S1:0},w:4500,exp:{H1:1}},{w:1000,exp:{H1:0}}],sol:()=>C(3,[['no S1','off KT1 5','w'],['no KT1','lamp H1','w']],[],['S1'])},
+{id:'t10',t:{ru:'Verriegelung вправо/влево',de:'Verriegelung Rechts/Links',en:'Interlock right/left'},need:['S0','S1','S2','K1','K2'],size:[8,5],
+ x:{ru:'**S1** включает **K1** (с самоподхватом), **S2** включает **K2** (с самоподхватом), **S0** выключает оба. K1 и K2 **никогда** не включаются вместе: пока работает один, второй не включить.',de:'**S1** schaltet **K1** (mit Selbsthaltung), **S2** schaltet **K2** (mit Selbsthaltung), **S0** schaltet beide aus. K1 und K2 dürfen **nie** gleichzeitig an sein.',en:'**S1** → **K1**, **S2** → **K2** (both self-holding), **S0** stops. K1 and K2 never together.'},
+ steps:[{w:300,exp:{K1:0,K2:0}},P('S1',1),{in:{S1:0},exp:{K1:1,K2:0}},P('S2',1),{in:{S2:0},exp:{K1:1,K2:0}},P('S0',1),{in:{S0:0},exp:{K1:0,K2:0}},P('S2',1),{in:{S2:0},exp:{K1:0,K2:1}},{in:{S1:1},exp:{K1:0,K2:1}},P('S1',0),P('S0',1),{in:{S0:0},exp:{K1:0,K2:0}}],sol:()=>LESSONS[8].c()},
+{id:'t11',t:{ru:'Цилиндр в Tippbetrieb',de:'Zylinder im Tippbetrieb',en:'Cylinder, jog mode'},need:['S1','1M1'],size:[4,3],
+ x:{ru:'Пока нажат **S1**, клапан **1M1** под током и цилиндр **1A1** выдвигается. Отпустил — задвигается.',de:'Solange **S1** gedrückt ist, ist **1M1** bestromt und **1A1** fährt aus. Loslassen → einfahren.',en:'While **S1** is pressed, **1M1** is on and **1A1** extends.'},
+ steps:[{w:1500,exp:{'1A1':'in'}},{in:{S1:1},w:1800,exp:{'1A1':'out'}},{in:{S1:0},w:1800,exp:{'1A1':'in'}}],sol:()=>C(3,[['no S1','valve 1M1','w']])},
+{id:'t12',t:{ru:'Один ход туда-обратно',de:'Einzelzyklus mit Rückhub',en:'Single stroke and return'},need:['S1','K1','1M1','1B2'],size:[5,4],
+ x:{ru:'Короткое нажатие **S1** → цилиндр **1A1** выдвигается до конца (**1B2**) и сам возвращается. Используй реле **K1** с самоподхватом и клапан **1M1**.',de:'Kurz **S1** → Zylinder **1A1** fährt ganz aus (**1B2**) und selbstständig zurück. Verwende **K1** mit Selbsthaltung und Ventil **1M1**.',en:'A short press on **S1** → **1A1** extends fully (**1B2**) and returns by itself. Use **K1** self-holding and valve **1M1**.'},
+ steps:[{w:300,exp:{'1A1':'in'}},{in:{S1:1},w:200},{in:{S1:0},w:300,exp:{K1:1}},{w:3500,exp:{'1A1':'went'}},{w:200,exp:{'1A1':'in',K1:0}}],sol:()=>LESSONS[10].c()},
+{id:'t13',t:{ru:'Свет на лестнице',de:'Treppenhauslicht',en:'Staircase light'},need:['S1','KT1','H1'],size:[4,3],
+ x:{ru:'Короткое нажатие Taster **S1** → **H1** горит **5 s** после отпускания. Повторное нажатие запускает время заново.',de:'Kurz Taster **S1** → **H1** leuchtet **5 s** nach dem Loslassen. Erneutes Drücken startet die Zeit neu.',en:'A short press on **S1** → **H1** stays on **5 s** after release. Pressing again restarts the time.'},
+ steps:[{w:300,exp:{H1:0}},{in:{S1:1},w:300,exp:{H1:1}},{in:{S1:0},w:3000,exp:{H1:1}},{in:{S1:1},w:300},{in:{S1:0},w:4500,exp:{H1:1}},{w:1000,exp:{H1:0}}],sol:()=>C(3,[['no S1','off KT1 5','w'],['no KT1','lamp H1','w']])}
+];
+
+function hasTag(circ,tag){const cy=/^(\d+)A/i.exec(tag);for(const k in circ.cells){const c=circ.cells[k];if(c.tag===tag)return true;if(cy&&c.t==='valve'&&cylOfValve(c.tag)===cy[1])return true}return false}
+function runTask(circ,task){
+ const lines=[];let ok=true;
+ for(const tag of task.need)if(!hasTag(circ,tag)){lines.push({ok:false,txt:fmt(t('missing'),tag)});ok=false}
+ if(!ok)return {ok,lines};
+ const sim=new Sim(clone(circ));let n=0;
+ for(const st of task.steps){n++;const act=[];
+  if(st.in)for(const k in st.in){sim.inputs[k]=!!st.in[k];act.push(k+' '+(st.in[k]?t('pressed'):t('released')))}
+  const w=st.w??300;for(const id in sim.cyls)sim.cyls[id].max=sim.cyls[id].pos;
+  let sh=false;for(let tt=0;tt<w;tt+=10){sim.step(0.01);if(sim.res.short)sh=true}
+  act.push('⏱ '+(w/1000).toLocaleString(LANG)+' s');
+  const chk=[];let sok=true;
+  if(sh){sok=false;chk.push(t('shortT'))}
+  for(const k in st.exp||{}){const e=st.exp[k];let good,isT,expT;const m=/^(\d+)A/i.exec(k);
+   if(m){const cy=sim.cyls[m[1]],pos=cy?cy.pos:0,mx=cy?cy.max:0;
+    if(e==='went'){good=mx>0.97;expT=t('went');isT=good?t('went'):t('notWent')}
+    else{good=e==='out'?pos>0.97:pos<0.03;expT=e==='out'?t('posOut'):t('posIn');isT=pos>0.97?t('posOut'):pos<0.03?t('posIn'):Math.round(pos*100)+' %'}}
+   else{const v=sim.sig(k)>0.5?1:0;good=v===e;expT=e?t('ON'):t('OFF');isT=v?t('ON'):t('OFF')}
+   if(!good)sok=false;
+   chk.push(good?k+' = '+isT:k+': '+t('expect')+' '+expT+', '+t('is')+' '+isT)}
+  lines.push({ok:sok,txt:t('step')+' '+n+': '+act.join(', ')+(chk.length?' → '+chk.join('; '):'')});
+  if(!sok){ok=false;break}}
+ return {ok,lines}}
+
+/* ================= app state ================= */
+const st=LS.get('cur',null);
+let circ=st&&st.circ&&st.circ.cells?st.circ:C(4,[['no S1','nc S0','coil K1','w'],['no K1'],[],...LP],[[1,0]]);
+let ctx=st&&st.ctx||{type:'lesson',id:'ausdom'};
+let sim=new Sim(circ);
+let tool='hand',zoom=LS.get('zoom',null),zoomAuto=zoom==null;if(zoomAuto)zoom=1;
+const curTag=LS.get('tags',{contact:'S1',coil:'K1',timer:'KT1',lamp:'H1',valve:'1M1'});
+let undoStack=[];let tab=LS.get('tab','learn');let tdPaused=false,tdBuf=[],sigList=[];
+const holds={};
+const TAGS={contact:['S0','S1','S2','S3','K1','K2','K3','KT1','KT2','1B1','1B2'],coil:['K1','K2','K3'],timer:['KT1','KT2'],lamp:['H1','H2','H3'],valve:['1M1','2M1']};
+const ICON={
+ hand:'<svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 013 0V10m0-1.5a1.5 1.5 0 013 0V11m0-1a1.5 1.5 0 013 0v4c0 4-2.5 7-6 7s-5-1.5-7-5l-1.5-3a1.4 1.4 0 012.3-1.5L9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+ wire:'<svg viewBox="0 0 24 24"><path d="M12 2v20" stroke="currentColor" stroke-width="2.4"/></svg>',
+ link:'<svg viewBox="0 0 24 24"><path d="M5 3v18M19 3v18M5 12h14" stroke="currentColor" stroke-width="2.2" fill="none"/><circle cx="5" cy="12" r="2.6" fill="currentColor"/><circle cx="19" cy="12" r="2.6" fill="currentColor"/></svg>',
+ no:'<svg viewBox="0 0 24 24"><path d="M12 1v6M12 17v6M12 17L6 7.5" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+ nc:'<svg viewBox="0 0 24 24"><path d="M12 1v6h6M12 17v6M12 17l7-11" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+ coil:'<svg viewBox="0 0 24 24"><path d="M12 1v6M12 17v6" stroke="currentColor" stroke-width="2"/><rect x="5" y="7" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+ on:'<svg viewBox="0 0 24 24"><path d="M14 1v6M14 17v6" stroke="currentColor" stroke-width="2"/><rect x="9" y="7" width="12" height="10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2" y="7" width="7" height="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 7l7 10M9 7l-7 10" stroke="currentColor" stroke-width="1.5"/></svg>',
+ off:'<svg viewBox="0 0 24 24"><path d="M14 1v6M14 17v6" stroke="currentColor" stroke-width="2"/><rect x="9" y="7" width="12" height="10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2" y="7" width="7" height="10" fill="currentColor" stroke="currentColor" stroke-width="2"/></svg>',
+ lamp:'<svg viewBox="0 0 24 24"><path d="M12 1v5M12 18v5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4" stroke="currentColor" stroke-width="1.6"/></svg>',
+ valve:'<svg viewBox="0 0 24 24"><path d="M12 1v6M12 17v6" stroke="currentColor" stroke-width="2"/><rect x="5" y="7" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 17L19 7" stroke="currentColor" stroke-width="1.6"/></svg>',
+ erase:'<svg viewBox="0 0 24 24"><path d="M3 17l8-10 9 7-6 7H8z M7 12l8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'};
+const TOOLS=['hand','edit','wire','link','no','nc','coil','on','off','lamp','valve','erase'];
+const toolGroup=tl=>({no:'contact',nc:'contact',coil:'coil',on:'timer',off:'timer',lamp:'lamp',valve:'valve'})[tl];
+
+function saveCur(){LS.set('cur',{circ,ctx})}
+function pushUndo(){undoStack.push(JSON.stringify(circ));if(undoStack.length>60)undoStack.shift()}
+function changed(structural=true){sim.setCircuit(circ);saveCur();if(structural){rebuildPanel();buildSigList()}if(ctx&&ctx.type==='task')LS.set('task_'+ctx.id,circ);if(tab==='plug')renderPlug()}
+function setCircuit(c,keepUndo){if(!keepUndo)undoStack=[];circ=c;sim=new Sim(circ);tdBuf=[];saveCur();rebuildPanel();buildSigList()}
+
+/* ================= confirm/prompt dialogs (in-page) ================= */
+const ov=$('#ov'),dlg=$('#dlg');
+function closeDlg(){ov.classList.remove('show');dlg.innerHTML=''}
+ov.addEventListener('pointerdown',e=>{if(e.target===ov)closeDlg()});
+function ask(msg,cb){dlg.innerHTML='<h3>'+esc(msg)+'</h3><div class="acts"><span class="sp"></span><button id="dN">'+t('cancel')+'</button><button class="pri" id="dY">'+t('ok')+'</button></div>';ov.classList.add('show');$('#dN').onclick=closeDlg;$('#dY').onclick=()=>{closeDlg();cb()}}
+function askText(msg,def,cb){dlg.innerHTML='<h3>'+esc(msg)+'</h3><input type="text" id="dI" value="'+esc(def||'')+'" autocapitalize="characters"><div class="acts"><span class="sp"></span><button id="dN">'+t('cancel')+'</button><button class="pri" id="dY">'+t('ok')+'</button></div>';ov.classList.add('show');const i=$('#dI');setTimeout(()=>i.focus(),50);$('#dN').onclick=closeDlg;const go=()=>{const v=i.value.trim();closeDlg();if(v)cb(v)};$('#dY').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()}}
+
+/* ================= canvas drawing ================= */
+const cv=$('#cv'),cx2=cv.getContext('2d');
+const CW=88,CH=82,MX=60,MY=46;
+const POT={'+':'#d62828','-':'#1e6fd9'};
+function canvasSize(){return {w:MX+circ.cols*CW+30,h:MY+circ.rows*CH+34}}
+function fitCanvas(){const s=canvasSize(),d=window.devicePixelRatio||1;if(zoomAuto){const aw=$('#cvwrap').clientWidth-4;if(aw>100)zoom=Math.max(0.6,Math.min(1.5,aw/s.w))}const w=Math.round(s.w*zoom),h=Math.round(s.h*zoom);
+ if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}}
+const isDark=()=>{const r=document.documentElement.dataset.theme;return r==='dark'||(r!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+function draw(){
+ fitCanvas();const d=window.devicePixelRatio||1,g=cx2,dark=isDark();
+ g.setTransform(d*zoom,0,0,d*zoom,0,0);const s=canvasSize();g.clearRect(0,0,s.w,s.h);
+ const ink=dark?'#e7ebef':'#1b2128',mute=dark?'#7d8894':'#8a949e',grey=dark?'#59636d':'#a9b1b9';
+ const T=sim.T,res=sim.res,uf=res.uf,short=res.short;
+ const pot=node=>{const r=uf.f(node);return short&&(r===res.top)?'!':r===res.top?'+':r===res.bot?'-':''};
+ const col=node=>{const p=pot(node);return p==='!'?'#ff9800':POT[p]||grey};
+ const hot=new Set();for(const e of T.elems)if(res.loadOn[e.key]){hot.add(uf.f(e.a));hot.add(uf.f(e.b))}
+ const lw=node=>hot.has(uf.f(node))?4.2:2.4;
+ const nx=c=>MX+c*CW+CW/2,ny=r=>MY+r*CH;
+ const W=MX+circ.cols*CW;
+ // grid placeholders
+ const editing=tool!=='hand';
+ g.font='600 12px Barlow, sans-serif';g.fillStyle=mute;g.textAlign='center';
+ for(let c=0;c<circ.cols;c++)g.fillText(String(c+1),nx(c),MY-26);
+ if(editing){g.setLineDash([3,5]);g.strokeStyle=dark?'#2e363e':'#d5dbe1';g.lineWidth=1;
+  for(let r=0;r<circ.rows;r++)for(let c=0;c<circ.cols;c++)if(!circ.cells[r+','+c]){g.strokeRect(MX+c*CW+8,MY+r*CH+8,CW-16,CH-16)}
+  if(tool==='link'){g.strokeStyle=dark?'#3d4852':'#b9c2ca';for(let r=1;r<circ.rows;r++){g.beginPath();g.moveTo(nx(0),ny(r));g.lineTo(nx(circ.cols-1),ny(r));g.stroke()}}
+  g.setLineDash([])}
+ // rails
+ g.lineCap='round';
+ g.lineWidth=5;g.strokeStyle=short?'#ff9800':'#d62828';g.beginPath();g.moveTo(MX-6,MY);g.lineTo(W+6,MY);g.stroke();
+ g.strokeStyle=short?'#ff9800':'#1e6fd9';g.beginPath();g.moveTo(MX-6,ny(circ.rows));g.lineTo(W+6,ny(circ.rows));g.stroke();
+ g.font='700 15px "Barlow Condensed", sans-serif';g.textAlign='right';g.fillStyle='#d62828';g.fillText('+24 V',MX-10,MY+5);g.fillStyle='#1e6fd9';g.fillText('0 V',MX-10,ny(circ.rows)+5);
+ // links
+ for(const k in circ.links){const [r,c]=k.split(',').map(Number);if(r<1||r>=circ.rows||c>=circ.cols-1)continue;const a=T.N(r,c);
+  g.strokeStyle=col(a);g.lineWidth=lw(a);g.beginPath();g.moveTo(nx(c),ny(r));g.lineTo(nx(c+1),ny(r));g.stroke();
+  g.fillStyle=col(a);for(const cc of [c,c+1]){g.beginPath();g.arc(nx(cc),ny(r),5,0,7);g.fill()}}
+ const terms=numbering(circ).terms;
+ for(const e of T.elems){const cell=e.cell,x=nx(e.c),y0=ny(e.r),y1=ny(e.r+1),cy=(y0+y1)/2;
+  const ca=col(e.a),cb=col(e.b);
+  const lead=(ya,yb,node)=>{g.strokeStyle=col(node);g.lineWidth=lw(node);g.beginPath();g.moveTo(x,ya);g.lineTo(x,yb);g.stroke()};
+  g.lineWidth=2.4;
+  if(cell.t==='w'){g.strokeStyle=ca;g.lineWidth=lw(e.a);g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();continue}
+  const tag=cell.tag||'?';
+  if(isContact(cell)){
+   const kind=tagKind(tag),actd=sim.act(tag),closed=cell.t==='no'?actd:!actd;
+   lead(y0,cy-16,e.a);lead(cy+16,y1,e.b);
+   g.strokeStyle=closed?ca:ink;g.lineWidth=closed?Math.max(lw(e.a),2.6):2.6;g.beginPath();g.moveTo(x,cy+16);
+   let bx,by;
+   if(cell.t==='no'){if(closed){bx=x-1;by=cy-17}else{bx=x-14;by=cy-12}}
+   else{g.save();g.strokeStyle=ca;g.lineWidth=2.4;g.beginPath();g.moveTo(x,cy-16);g.lineTo(x+12,cy-16);g.stroke();g.restore();g.beginPath();g.moveTo(x,cy+16);if(closed){bx=x+14;by=cy-19}else{bx=x-10;by=cy-13}}
+   g.lineTo(bx,by);g.stroke();
+   if(kind==='input'||kind==='sensor'){const mx=(x+bx)/2,my=(cy+16+by)/2;g.strokeStyle=mute;g.lineWidth=1.6;g.setLineDash([3,3]);g.beginPath();g.moveTo(mx,my);g.lineTo(x-30,my);g.stroke();g.setLineDash([]);g.strokeStyle=ink;
+    if(kind==='sensor'){g.beginPath();g.arc(x-34,my,4,0,7);g.stroke()}
+    else{g.beginPath();g.moveTo(x-30,my-7);g.lineTo(x-34,my-7);g.lineTo(x-34,my+7);g.lineTo(x-30,my+7);g.stroke();if(circ.latch[tag]){g.beginPath();g.moveTo(x-30,my);g.lineTo(x-26,my-4);g.stroke()}}
+    if(kind==='input'&&actd){g.fillStyle='rgba(0,145,220,.18)';g.beginPath();g.arc(x-6,cy,26,0,7);g.fill()}}
+   if(kind==='relay'&&!sim.relays[tag]){g.fillStyle='#d62828';g.font='700 13px Barlow,sans-serif';g.textAlign='left';g.fillText('!',x+34,cy-10)}}
+  else if(cell.t==='coil'||cell.t==='valve'){
+   lead(y0,cy-12,e.a);lead(cy+12,y1,e.b);
+   const on=res.loadOn[e.key];g.lineWidth=2.4;
+   if(cell.t==='coil'){const r=sim.relays[tag];g.fillStyle=on?'#ffb74d':(dark?'#1e242a':'#fff');g.fillRect(x-16,cy-12,32,24);g.strokeStyle=ink;g.strokeRect(x-16,cy-12,32,24);
+    if(cell.mode==='on'||cell.mode==='off'){g.fillStyle=cell.mode==='off'?ink:(dark?'#1e242a':'#fff');g.fillRect(x-32,cy-12,16,24);g.strokeRect(x-32,cy-12,16,24);
+     if(cell.mode==='on'){g.beginPath();g.moveTo(x-32,cy-12);g.lineTo(x-16,cy+12);g.moveTo(x-16,cy-12);g.lineTo(x-32,cy+12);g.stroke()}
+     g.font='600 12px Barlow,sans-serif';g.textAlign='left';g.fillStyle=mute;g.fillText((+cell.time||0).toLocaleString(LANG)+' s',x+20,cy+22);
+     if(r&&r.T>0){const run=cell.mode==='on'?(r.coil&&!r.out):(!r.coil&&r.out);if(run){const f=Math.min(1,r.tmr/r.T);g.strokeStyle='#0091dc';g.lineWidth=4;g.beginPath();g.moveTo(x-32,cy+17);g.lineTo(x-32+64*f,cy+17);g.stroke()}}}}
+   else{g.fillStyle=on?'#7cc4ef':(dark?'#1e242a':'#fff');g.fillRect(x-16,cy-12,32,24);g.strokeStyle=ink;g.strokeRect(x-16,cy-12,32,24);g.beginPath();g.moveTo(x-16,cy+12);g.lineTo(x+16,cy-12);g.stroke()}}
+  else if(cell.t==='lamp'){lead(y0,cy-14,e.a);lead(cy+14,y1,e.b);const on=res.loadOn[e.key];
+   if(on){const gr=g.createRadialGradient(x,cy,4,x,cy,30);gr.addColorStop(0,'rgba(255,216,77,.9)');gr.addColorStop(1,'rgba(255,216,77,0)');g.fillStyle=gr;g.beginPath();g.arc(x,cy,30,0,7);g.fill()}
+   g.fillStyle=on?'#ffcf33':(dark?'#1e242a':'#fff');g.beginPath();g.arc(x,cy,14,0,7);g.fill();g.strokeStyle=ink;g.lineWidth=2.4;g.stroke();
+   g.beginPath();g.moveTo(x-10,cy-10);g.lineTo(x+10,cy+10);g.moveTo(x+10,cy-10);g.lineTo(x-10,cy+10);g.stroke()}
+  // labels
+  g.fillStyle=ink;g.font='700 16px "Barlow Condensed", sans-serif';g.textAlign='left';
+  const lx=cell.t==='lamp'?x+19:isContact(cell)?x+(cell.t==='nc'?18:12):x+20;
+  g.fillText(tag,lx,cy+(cell.t==='coil'&&cell.mode!=='n'?0:5));
+  const tm=terms[e.key];if(tm){g.font='500 11px Barlow, sans-serif';g.fillStyle=mute;g.textAlign='right';g.fillText(tm.a,x-5,y0+13);g.fillText(tm.b,x-5,y1-5)}}
+ // junction dots where wire continues into link already drawn; done
+}
+
+/* hit testing */
+function hit(ev){const rect=cv.getBoundingClientRect();const x=(ev.clientX-rect.left)/zoom,y=(ev.clientY-rect.top)/zoom;
+ const c=Math.floor((x-MX)/CW),ry=(y-MY)/CH,r=Math.floor(ry);
+ const k=Math.round(ry),lc=Math.floor((x-MX-CW/2)/CW);
+ return {c,r,k,lc,x,y,inCell:c>=0&&c<circ.cols&&r>=0&&r<circ.rows,nearRow:Math.abs(ry-k)*CH<16&&k>=1&&k<circ.rows&&lc>=0&&lc<circ.cols-1}}
+
+let drag=null;
+cv.addEventListener('pointerdown',ev=>{
+ const h=hit(ev);
+ if(tool==='hand'){if(!h.inCell)return;const cell=circ.cells[h.r+','+h.c];if(cell&&isContact(cell)&&tagKind(cell.tag)==='input'){ev.preventDefault();cv.setPointerCapture(ev.pointerId);press(cell.tag,'c'+ev.pointerId)}return}
+ ev.preventDefault();
+ if(tool==='edit'){if(h.inCell&&circ.cells[h.r+','+h.c]&&circ.cells[h.r+','+h.c].t!=='w')openProps(h.r,h.c);return}
+ cv.setPointerCapture(ev.pointerId);pushUndo();
+ if(tool==='link'){const rr=Math.min(circ.rows-1,Math.max(1,h.k)),lc=Math.min(circ.cols-2,Math.max(0,h.lc));const key=rr+','+lc;const add=!circ.links[key];drag={mode:'link',add,row:rr};applyLink(rr,lc,add)}
+ else if(tool==='erase'){drag={mode:'erase'};if(h.nearRow&&circ.links[h.k+','+h.lc]){delete circ.links[h.k+','+h.lc];drag.row=h.k;drag.mode='unlink'}else if(h.inCell)delete circ.cells[h.r+','+h.c];changed()}
+ else if(tool==='wire'){drag={mode:'wire'};if(h.inCell){circ.cells[h.r+','+h.c]={t:'w'};changed()}}
+ else{if(h.inCell)place(h.r,h.c)}
+});
+cv.addEventListener('pointermove',ev=>{if(!drag)return;const h=hit(ev);
+ if(drag.mode==='wire'&&h.inCell&&!circ.cells[h.r+','+h.c]){circ.cells[h.r+','+h.c]={t:'w'};changed()}
+ else if(drag.mode==='erase'&&h.inCell&&circ.cells[h.r+','+h.c]&&!h.nearRow){delete circ.cells[h.r+','+h.c];changed()}
+ else if(drag.mode==='unlink'&&h.lc>=0&&h.lc<circ.cols-1&&circ.links[drag.row+','+h.lc]){delete circ.links[drag.row+','+h.lc];changed()}
+ else if(drag.mode==='link'&&h.lc>=0&&h.lc<circ.cols-1&&(!!circ.links[drag.row+','+h.lc])!==drag.add)applyLink(drag.row,h.lc,drag.add)});
+const endPtr=ev=>{drag=null;release('c'+ev.pointerId)};
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+function applyLink(r,c,add){if(add)circ.links[r+','+c]=1;else delete circ.links[r+','+c];changed()}
+function place(r,c){const g=toolGroup(tool),tag=curTag[g];let cell;
+ if(tool==='no'||tool==='nc')cell={t:tool,tag};
+ else if(tool==='coil')cell={t:'coil',tag,mode:'n'};
+ else if(tool==='on'||tool==='off'){const ex=Object.values(circ.cells).find(x=>x.t==='coil'&&x.tag===tag);cell={t:'coil',tag,mode:tool,time:ex&&ex.time||3}}
+ else cell={t:tool,tag};
+ circ.cells[r+','+c]=cell;changed()}
+
+/* properties dialog */
+function openProps(r,c){const key=r+','+c,cell=circ.cells[key];const contact=isContact(cell);
+ const chips=(contact?TAGS.contact:cell.t==='coil'?TAGS.coil.concat(TAGS.timer):cell.t==='lamp'?TAGS.lamp:TAGS.valve).map(x=>'<button data-c="'+x+'">'+x+'</button>').join('');
+ let h='<h3>'+t('dlgT')+'</h3><label>'+t('tag')+'</label><input type="text" id="pTag" value="'+esc(cell.tag||'')+'" autocapitalize="characters"><div class="chips">'+chips+'</div>';
+ if(contact)h+='<label>'+t('type')+'</label><select id="pType"><option value="no">'+t('no')+'</option><option value="nc">'+t('nc')+'</option></select><div class="cb" id="pLatchBox"><input type="checkbox" id="pLatch"><span>'+t('latch')+'</span></div>';
+ if(cell.t==='coil')h+='<label>'+t('mode')+'</label><select id="pMode"><option value="n">'+t('modeN')+'</option><option value="on">'+t('modeOn')+'</option><option value="off">'+t('modeOff')+'</option></select><label>'+t('time')+'</label><input type="number" id="pTime" min="0" max="120" step="0.5" value="'+(cell.time||3)+'">';
+ h+='<div class="acts"><button id="pDel">'+t('del')+'</button><span class="sp"></span><button id="pNo">'+t('cancel')+'</button><button class="pri" id="pOk">'+t('ok')+'</button></div>';
+ dlg.innerHTML=h;ov.classList.add('show');
+ const tagI=$('#pTag');dlg.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{tagI.value=b.dataset.c;upd()});
+ const upd=()=>{if(contact){$('#pLatchBox').style.display=tagKind(tagI.value.toUpperCase())==='input'?'flex':'none';$('#pLatch').checked=!!circ.latch[tagI.value.toUpperCase()]}if(cell.t==='coil'){$('#pTime').disabled=$('#pMode').value==='n'}};
+ tagI.oninput=upd;if(contact)$('#pType').value=cell.t;if(cell.t==='coil'){$('#pMode').value=cell.mode||'n';$('#pMode').onchange=upd}upd();
+ $('#pNo').onclick=closeDlg;$('#pDel').onclick=()=>{pushUndo();delete circ.cells[key];closeDlg();changed()};
+ $('#pOk').onclick=()=>{pushUndo();const tag=tagI.value.trim().toUpperCase()||cell.tag;cell.tag=tag;
+  if(contact){cell.t=$('#pType').value;if(tagKind(tag)==='input'){if($('#pLatch').checked)circ.latch[tag]=1;else delete circ.latch[tag]}}
+  if(cell.t==='coil'){cell.mode=$('#pMode').value;cell.time=Math.max(0,+$('#pTime').value||0);
+   for(const k in circ.cells){const o=circ.cells[k];if(o!==cell&&o.t==='coil'&&o.tag===tag){o.mode=cell.mode;o.time=cell.time}}
+   sim.relays={}}
+  closeDlg();changed()}}
+
+/* inputs */
+function press(tag,pid){if(circ.latch[tag])sim.inputs[tag]=!sim.inputs[tag];else{sim.inputs[tag]=true;holds[pid]=tag}sim.solve()}
+function release(pid){const tag=holds[pid];if(tag){delete holds[pid];if(!Object.values(holds).includes(tag))sim.inputs[tag]=false;sim.solve()}}
+
+/* ================= panel ================= */
+const panel=$('#panel');
+function tagsOf(fn){const s=new Set();for(const k in circ.cells){const c=circ.cells[k];if(c.tag&&fn(c))s.add(c.tag)}return [...s].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
+function rebuildPanel(){
+ const ins=tagsOf(c=>isContact(c)&&tagKind(c.tag)==='input'),lamps=tagsOf(c=>c.t==='lamp'),rels=tagsOf(c=>c.t==='coil'),cyls=Object.keys(sim.cyls).sort();
+ let h='<h3>'+t('inputs')+'</h3>';
+ h+=ins.length?'<div class="pbs">'+ins.map(s=>'<button class="pb'+(circ.latch[s]?' latch':'')+'" data-tag="'+s+'">'+s+'<small>'+(circ.latch[s]?t('schalter'):t('taster'))+'</small></button>').join('')+'</div>':'<p class="empty">'+t('noInputs')+'</p>';
+ if(lamps.length)h+='<h3>'+t('lamps')+'</h3><div class="lamps">'+lamps.map(s=>'<div class="lp" data-l="'+s+'"><i></i>'+s+'</div>').join('')+'</div>';
+ if(rels.length)h+='<h3>'+t('relays')+'</h3>'+rels.map(s=>{const r=sim.relays[s];const tm=r&&r.mode!=='n';return '<div class="rl" data-r="'+s+'"><i></i><span>'+s+'</span>'+(tm?'<span class="tb"><b></b></span><small>'+(r.mode==='on'?'☒ ':'■ ')+r.T.toLocaleString(LANG)+' s</small>':'')+'</div>'}).join('');
+ if(cyls.length)h+='<h3>'+t('cyls')+'</h3>'+cyls.map(id=>'<div class="cyl" data-y="'+id+'"><div class="row"><span>'+id+'B1</span><i class="sen s1"></i><div class="body"><div class="pist"></div><div class="rod"></div></div><i class="sen s2"></i><span>'+id+'B2</span></div><small class="empty">'+id+'A1 · '+id+'M1</small></div>').join('');
+ panel.innerHTML='<h3 style="color:var(--ink);font-size:20px">'+t('panel')+'</h3>'+h}
+panel.addEventListener('pointerdown',e=>{const b=e.target.closest('.pb');if(!b)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}press(b.dataset.tag,'p'+e.pointerId)});
+const pEnd=e=>release('p'+e.pointerId);panel.addEventListener('pointerup',pEnd);panel.addEventListener('pointercancel',pEnd);
+function updatePanel(){
+ panel.querySelectorAll('.pb').forEach(b=>b.classList.toggle('on',!!sim.inputs[b.dataset.tag]));
+ panel.querySelectorAll('.lp').forEach(b=>b.classList.toggle('on',!!sim.res.lampOn[b.dataset.l]));
+ panel.querySelectorAll('.rl').forEach(b=>{const r=sim.relays[b.dataset.r];if(!r)return;b.classList.toggle('on',r.out);b.classList.toggle('coil',r.coil&&!r.out);const bar=b.querySelector('.tb b');if(bar){const run=r.mode==='on'?(r.coil&&!r.out):(!r.coil&&r.out);bar.style.width=(run&&r.T>0?Math.min(100,r.tmr/r.T*100):r.out&&r.mode==='on'?100:0)+'%'}});
+ panel.querySelectorAll('.cyl').forEach(b=>{const cy=sim.cyls[b.dataset.y];if(!cy)return;const p=cy.pos;b.querySelector('.pist').style.left=(2+p*58)+'px';b.querySelector('.rod').style.left=(10+p*58)+'px';
+  b.querySelector('.s1').classList.toggle('on',p<0.03);b.querySelector('.s2').classList.toggle('on',p>0.97)})}
+
+/* ================= status ================= */
+function updateStatus(){
+ const hk=tool==='hand'?'h_hand':tool==='edit'?'h_edit':tool==='wire'?'h_wire':tool==='link'?'h_link':tool==='erase'?'h_erase':'h_place';
+ let h=esc(t(hk));
+ if(sim.res.short)h+='<span class="w">'+esc(t('short'))+'</span>';
+ if(sim.osc)h+='<span class="w">'+esc(t('osc'))+'</span>';
+ const miss=tagsOf(c=>isContact(c)&&tagKind(c.tag)==='relay'&&!sim.relays[c.tag]);
+ miss.forEach(m=>h+='<span class="w">'+esc(fmt(t('noCoil'),m))+'</span>');
+ const el=$('#status');if(el._h!==h){el.innerHTML=h;el._h=h}}
+
+/* ================= timing diagram ================= */
+const td=$('#td'),tg=td.getContext('2d');const WIN=15;
+function buildSigList(){const L=[];
+ tagsOf(c=>isContact(c)&&tagKind(c.tag)==='input').forEach(s=>L.push({k:s,l:s}));
+ tagsOf(c=>c.t==='coil').forEach(s=>{const r=sim.relays[s];if(r&&r.mode!=='n')L.push({k:s+'~',l:s+'~'});L.push({k:s,l:s})});
+ tagsOf(c=>isContact(c)&&tagKind(c.tag)==='sensor').forEach(s=>L.push({k:s,l:s}));
+ tagsOf(c=>c.t==='valve').forEach(s=>L.push({k:s,l:s}));
+ Object.keys(sim.cyls).sort().forEach(id=>L.push({k:id+'A1',l:id+'A1',a:1}));
+ tagsOf(c=>c.t==='lamp').forEach(s=>L.push({k:s,l:s}));
+ sigList=L}
+let lastSample=-1;
+function sample(){if(tdPaused)return;if(sim.time-lastSample<0.04)return;lastSample=sim.time;const v={};for(const s of sigList)v[s.k]=sim.sig(s.k);tdBuf.push({t:sim.time,v});while(tdBuf.length&&tdBuf[0].t<sim.time-WIN-1)tdBuf.shift()}
+function drawTD(){
+ const d=window.devicePixelRatio||1,W=td.clientWidth||600,RH=26,H=Math.max(60,sigList.length*RH+26);
+ if(td.width!==Math.round(W*d)||td.height!==Math.round(H*d)){td.width=Math.round(W*d);td.height=Math.round(H*d);td.style.height=H+'px'}
+ const g=tg,dark=isDark();g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+ const LW=58,PW=W-LW-8,tEnd=tdBuf.length?tdBuf[tdBuf.length-1].t:sim.time,x=tt=>LW+PW-(tEnd-tt)/WIN*PW;
+ g.strokeStyle=dark?'#2a3138':'#e3e8ec';g.lineWidth=1;g.fillStyle=dark?'#7d8894':'#8a949e';g.font='500 11px Barlow,sans-serif';g.textAlign='center';
+ for(let s=Math.max(0,Math.ceil(tEnd-WIN));s<=tEnd;s++){const xx=x(s);g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H-16);g.stroke();g.fillText(s+' s',xx,H-4)}
+ sigList.forEach((s,i)=>{const y0=i*RH+4,yh=y0+4,yl=y0+RH-6;
+  g.fillStyle=dark?'#e7ebef':'#1b2128';g.font='700 14px "Barlow Condensed",sans-serif';g.textAlign='left';g.fillText(s.l,4,y0+RH/2+4);
+  const color=s.a?'#8e5bd6':/^H/.test(s.k)?'#d99a00':/^S|B\d/.test(s.k)?'#0091dc':'#1f9d55';
+  g.strokeStyle=color;g.fillStyle=color+'33';g.lineWidth=2;g.beginPath();let first=true,prevY=null,startX=null;
+  for(const p of tdBuf){if(p.t<tEnd-WIN)continue;const v=p.v[s.k]||0;const yy=yl-(yl-yh)*v;const xx=x(p.t);
+   if(first){g.moveTo(xx,yy);first=false;startX=xx}else if(!s.a&&prevY!==yy){g.lineTo(xx,prevY);g.lineTo(xx,yy)}else g.lineTo(xx,yy);prevY=yy}
+  if(!first){g.stroke();g.lineTo(x(tEnd),yl);g.lineTo(startX,yl);g.closePath();g.fill()}
+  g.strokeStyle=dark?'#333c45':'#cfd5db';g.lineWidth=1;g.beginPath();g.moveTo(LW,yl+3);g.lineTo(W-8,yl+3);g.stroke()})}
+
+/* ================= banner (lesson / task) ================= */
+function renderBanner(){const b=$('#banner');
+ if(!ctx){b.classList.remove('show');return}
+ const isTask=ctx.type==='task',item=(isTask?TASKS:LESSONS).find(x=>x.id===ctx.id);if(!item){b.classList.remove('show');return}
+ b.classList.add('show');$('#bKind').textContent=isTask?t('task')+' '+(TASKS.indexOf(item)+1):t('lesson')+' '+(LESSONS.indexOf(item)+1);
+ $('#bTitle').textContent=L(item.t);$('#bText').innerHTML=md(L(item.x));
+ $('#bCheck').style.display=isTask?'':'none';$('#bSol').style.display=isTask?'':'none';
+ $('#bCheck').textContent=t('check');$('#bSol').textContent=t('sol');$('#bReset').textContent=t('reset');$('#bRes').innerHTML=''}
+$('#bCol').onclick=()=>{const b=$('#banner');b.classList.toggle('col');$('#bCol').textContent=b.classList.contains('col')?'▸':'▾'};
+$('#bClose').onclick=()=>{ctx=null;saveCur();renderBanner()};
+$('#bReset').onclick=()=>ask(t('confReset'),()=>{if(ctx.type==='task')startTask(ctx.id,true);else openLesson(ctx.id)});
+$('#bSol').onclick=()=>ask(t('confSol'),()=>{const task=TASKS.find(x=>x.id===ctx.id);pushUndo();setCircuit(task.sol(),true);LS.set('task_'+task.id,circ)});
+$('#bCheck').onclick=()=>{const task=TASKS.find(x=>x.id===ctx.id);const r=runTask(circ,task);
+ $('#bRes').innerHTML='<div class="sum '+(r.ok?'g':'r')+'">'+esc(r.ok?t('pass'):t('fail'))+'</div>'+r.lines.map(l=>'<div class="'+(l.ok?'g':'r')+'">'+(l.ok?'✔ ':'✘ ')+esc(l.txt)+'</div>').join('');
+ if(r.ok){const d=LS.get('done',{});d[task.id]=1;LS.set('done',d);renderTasks()}
+ const b=$('#banner');b.classList.remove('col');$('#bCol').textContent='▾'};
+
+function openLesson(id){tool='hand';renderTools();renderTagbar();const l=LESSONS.find(x=>x.id===id);ctx={type:'lesson',id};setCircuit(l.c());renderBanner();showTab('work')}
+function startTask(id,fresh){tool='hand';renderTools();renderTagbar();const task=TASKS.find(x=>x.id===id);ctx={type:'task',id};
+ const saved=!fresh&&LS.get('task_'+id,null);let c=saved&&saved.cells?saved:newCircuit(task.size[0],task.size[1]);
+ if(!saved||fresh)(task.latch||[]).forEach(s=>c.latch[s]=1);
+ setCircuit(c);LS.set('task_'+id,circ);renderBanner();showTab('work')}
+
+/* ================= lists ================= */
+function renderLessons(){$('#learnIntro').textContent=t('learnIntro');
+ $('#lessonList').innerHTML=LESSONS.map((l,i)=>'<div class="card" data-l="'+l.id+'"><b class="n">'+(i+1)+'</b><div><h3>'+esc(L(l.t))+'</h3><p>'+esc(L(l.x).replace(/\*\*/g,'').split('\n')[0].slice(0,110))+'…</p></div></div>').join('');
+ $('#lessonList').querySelectorAll('.card').forEach(c=>c.onclick=()=>openLesson(c.dataset.l))}
+function renderTasks(){$('#tasksIntro').textContent=t('tasksIntro');const done=LS.get('done',{});
+ $('#taskList').innerHTML=TASKS.map((x,i)=>'<div class="card'+(done[x.id]?' done':'')+'" data-t="'+x.id+'"><b class="n">'+(i+1)+'</b><div><h3>'+esc(L(x.t))+'</h3><p>'+esc(L(x.x).replace(/\*\*/g,''))+'</p></div>'+(done[x.id]?'<span class="badge">✓</span>':'')+'</div>').join('');
+ $('#taskList').querySelectorAll('.card').forEach(c=>c.onclick=()=>startTask(c.dataset.t))}
+
+/* ================= plug plan ================= */
+function plugData(c){
+ const T=topo(c),{terms,cnt}=numbering(c);const uf=baseUF(T,()=>false),top=uf.f(T.TOP),bot=uf.f(T.BOT);
+ const nets=new Map();const add=(node,lab)=>{const r=uf.f(node);if(!nets.has(r))nets.set(r,{rail:r===top?'+':r===bot?'-':null,terms:[]});nets.get(r).terms.push(lab)};
+ for(const e of T.elems){if(e.cell.t==='w')continue;const tm=terms[e.key];if(!tm)continue;add(e.a,e.cell.tag+':'+tm.a);add(e.b,e.cell.tag+':'+tm.b)}
+ const list=[...nets.values()].sort((a,b)=>(a.rail==='+'?-1:a.rail==='-'?1:0)-(b.rail==='+'?-1:b.rail==='-'?1:0));
+ const warn=[];if(top===bot)warn.push(t('short'));
+ for(const n of list)if(!n.rail&&n.terms.length===1)warn.push(fmt(t('openEnd'),n.terms[0]));
+ for(const tag in cnt){const q=cnt[tag];if(q.kind==='input'||/^KT/i.test(tag)){if(q.no>2)warn.push(fmt(t('over'),tag,q.no+'× '+t('no')));if(q.nc>2)warn.push(fmt(t('over'),tag,q.nc+'× '+t('nc')))}else if(q.kind==='relay'&&q.co>4)warn.push(fmt(t('over'),tag,q.co+'× Wechsler'));else if(q.kind==='sensor'&&q.co>1)warn.push(fmt(t('over'),tag,q.co))}
+ return {list,warn,cnt}}
+function renderPlug(){const el=$('#plug');
+ if(!Object.values(circ.cells).some(x=>x.t!=='w')){el.innerHTML='<h2 style="font-size:30px">'+t('plugT')+'</h2><p class="intro">'+t('plugEmpty')+'</p>';return}
+ const {list,warn}=plugData(circ);const chk=LS.get('plugchk',{});let n=0,id=0;
+ let rows='';
+ list.forEach(net=>{id++;const color=net.rail==='+'?'var(--red)':net.rail==='-'?'var(--blue)':'#2a2f35';
+  const name=net.rail==='+'?'+24 V':net.rail==='-'?'0 V':t('net')+' '+id;
+  const pairs=[];if(net.rail){const r=net.rail==='+'?'+24 V':'0 V';net.terms.forEach(x=>pairs.push([r,x]))}else for(let i=1;i<net.terms.length;i++)pairs.push([net.terms[i-1],net.terms[i]]);
+  if(!pairs.length)return;
+  rows+='<tr><td colspan="4" class="net"><span class="dot" style="background:'+color+'"></span>'+esc(name)+' <small style="font:500 14px Barlow,sans-serif;color:var(--mute)">· '+net.terms.map(esc).join(', ')+'</small></td></tr>';
+  pairs.forEach(([a,b])=>{n++;const key=a+'>'+b;rows+='<tr class="'+(chk[key]?'done':'')+'"><td>'+n+'</td><td><span class="term">'+esc(a)+'</span></td><td><span class="term">'+esc(b)+'</span></td><td><input type="checkbox" class="chk" data-k="'+esc(key)+'"'+(chk[key]?' checked':'')+'></td></tr>'})});
+ const devs=[];const seen=new Set();
+ for(const k in circ.cells){const c=circ.cells[k];if(!c.tag||seen.has(c.tag))continue;seen.add(c.tag);const kd=tagKind(c.tag);let d;
+  if(c.t==='lamp')d=t('dev_h');else if(c.t==='valve')d=t('dev_m');else if(kd==='input')d=t('dev_in');else if(kd==='sensor')d=t('dev_b');
+  else if(/^KT/i.test(c.tag)){const r=sim.relays[c.tag];d=fmt(t('dev_kt'),r?r.T.toLocaleString(LANG):'?',r?(r.mode==='on'?t('modeOn'):r.mode==='off'?t('modeOff'):t('modeN')):'?')}else d=t('dev_k');
+  devs.push([c.tag,d])}
+ devs.sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}));
+ el.innerHTML='<h2 style="font-size:30px;margin-bottom:6px">'+t('plugT')+'</h2><div class="box">'+t('plugTips')+'</div>'+
+  (warn.length?'<div class="box">'+warn.map(w=>'<div class="warn">'+esc(w)+'</div>').join('')+'</div>':'')+
+  '<div class="box"><h3>'+t('devices')+'</h3>'+devs.map(([a,b])=>'<div class="row2"><span class="term">'+esc(a)+'</span>'+esc(b)+'</div>').join('')+'</div>'+
+  '<div class="box" style="padding:0;overflow:hidden"><h3 style="padding:12px 16px 4px">'+t('cables')+' ('+n+')</h3><table><thead><tr><th>#</th><th>'+t('from')+'</th><th>'+t('to')+'</th><th>✓</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+ el.querySelectorAll('.chk').forEach(c=>c.onchange=()=>{const m=LS.get('plugchk',{});if(c.checked)m[c.dataset.k]=1;else delete m[c.dataset.k];LS.set('plugchk',m);c.closest('tr').classList.toggle('done',c.checked)})}
+
+/* ================= settings ================= */
+function renderSettings(){const el=$('#settings');const saved=LS.get('saved',{});const names=Object.keys(saved);
+ el.innerHTML='<div class="box"><h3>'+t('lang')+'</h3><div class="row2">'+[['ru','Русский'],['de','Deutsch'],['en','English']].map(([k,n])=>'<button data-lang="'+k+'" class="'+(LANG===k?'pri':'')+'">'+n+'</button>').join('')+'</div></div>'+
+ '<div class="box"><h3>'+t('saved')+'</h3>'+(names.length?names.map(n=>'<div class="row2"><b style="flex:1">'+esc(n)+'</b><button data-open="'+esc(n)+'">'+t('load')+'</button><button data-del="'+esc(n)+'">'+t('del2')+'</button></div>').join(''):'<p class="empty">'+t('noSaved')+'</p>')+'</div>'+
+ '<div class="box"><h3>'+t('exp')+' / '+t('imp')+'</h3><textarea id="ioT"></textarea><div class="row2"><button id="ioE">'+t('exp')+'</button><button id="ioC">'+t('copy')+'</button><button id="ioD">'+t('dl')+'</button><span style="flex:1"></span><input type="file" id="ioF" accept=".json,application/json,text/plain"><button class="pri" id="ioI">'+t('impOk')+'</button></div><p class="empty">'+t('impHint')+'</p></div>'+
+ '<div class="box">'+t('install')+'<p class="empty">'+esc(fmt(t('about'),VERSION))+'</p></div>';
+ el.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{LANG=b.dataset.lang;LS.set('lang',LANG);applyLang()});
+ el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ctx=null;setCircuit(clone(saved[b.dataset.open]));renderBanner();showTab('work')});
+ el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>ask(t('del2')+': '+b.dataset.del+'?',()=>{delete saved[b.dataset.del];LS.set('saved',saved);renderSettings()}));
+ const ta=$('#ioT');
+ $('#ioE').onclick=()=>{ta.value=JSON.stringify(circ)};
+ $('#ioC').onclick=async()=>{if(!ta.value)ta.value=JSON.stringify(circ);try{await navigator.clipboard.writeText(ta.value);$('#ioC').textContent=t('copied')}catch(e){ta.select()}};
+ $('#ioD').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(circ,null,1)],{type:'application/json'}));a.download='schaltung.json';a.click()}catch(e){}};
+ $('#ioF').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ta.value=r.result};r.readAsText(f)};
+ $('#ioI').onclick=()=>{try{const c=JSON.parse(ta.value);if(!c.cells||!c.cols||!c.rows)throw 0;c.links=c.links||{};c.latch=c.latch||{};ctx=null;setCircuit(c);renderBanner();showTab('work')}catch(e){ask(t('impBad'),()=>{})}}}
+
+/* ================= tools & bars ================= */
+function renderTools(){$('#tools').innerHTML=TOOLS.map(x=>'<button data-tool="'+x+'" class="'+(tool===x?'act':'')+'">'+ICON[x]+'<span>'+esc(t(x))+'</span></button>').join('');
+ $('#tools').querySelectorAll('button').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;renderTools();renderTagbar()})}
+function renderTagbar(){const g=toolGroup(tool),el=$('#tagbar');
+ if(!g){el.innerHTML='';el.style.display='none';return}el.style.display='flex';
+ const list=[...TAGS[g]];if(!list.includes(curTag[g]))list.push(curTag[g]);
+ el.innerHTML='<span>'+t('tagFor')+'</span>'+list.map(x=>'<button data-t="'+x+'" class="'+(curTag[g]===x?'act':'')+'">'+x+'</button>').join('')+'<button data-t="+">'+t('custom')+'</button>';
+ el.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.t==='+')askText(t('customQ'),'',v=>{curTag[g]=v.toUpperCase();LS.set('tags',curTag);renderTagbar()});else{curTag[g]=b.dataset.t;LS.set('tags',curTag);renderTagbar()}})}
+$('#undo').onclick=()=>{const s=undoStack.pop();if(s){circ=JSON.parse(s);changed()}};
+$('#clear').onclick=()=>ask(t('confClear'),()=>{pushUndo();circ.cells={};circ.links={};changed()});
+$('#saveB').onclick=()=>askText(t('saveQ'),ctx?L((ctx.type==='task'?TASKS:LESSONS).find(x=>x.id===ctx.id)?.t):'',v=>{const s=LS.get('saved',{});s[v]=clone(circ);LS.set('saved',s)});
+document.querySelectorAll('.bar [data-g]').forEach(b=>b.onclick=()=>{const g=b.dataset.g;
+ zoomAuto=false;if(g==='z+')zoom=Math.min(1.8,+(zoom+0.1).toFixed(2));else if(g==='z-')zoom=Math.max(0.5,+(zoom-0.1).toFixed(2));
+ else{pushUndo();if(g==='c+')circ.cols=Math.min(16,circ.cols+1);if(g==='c-')circ.cols=Math.max(2,circ.cols-1);if(g==='r+')circ.rows=Math.min(10,circ.rows+1);if(g==='r-')circ.rows=Math.max(2,circ.rows-1);
+  for(const k in circ.cells){const [r,c]=k.split(',').map(Number);if(r>=circ.rows||c>=circ.cols)delete circ.cells[k]}
+  for(const k in circ.links){const [r,c]=k.split(',').map(Number);if(r>=circ.rows||c>=circ.cols-1)delete circ.links[k]}changed()}
+ LS.set('zoom',zoom)});
+$('#tdPause').onclick=()=>{tdPaused=!tdPaused;$('#tdPause').textContent=tdPaused?t('resume'):t('pause')};
+$('#tdClear').onclick=()=>{tdBuf=[]};
+
+/* ================= tabs & language ================= */
+const TABS=['learn','work','tasks','plug','set'];
+function showTab(x){tab=x;LS.set('tab',x);document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+x));
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('act',b.dataset.tab===x));
+ if(x==='plug')renderPlug();if(x==='set')renderSettings();if(x==='tasks')renderTasks();if(location.hash!=='#'+x)try{history.replaceState(null,'','#'+x)}catch(e){}}
+function applyLang(){document.documentElement.lang=LANG;
+ $('#nav').innerHTML=TABS.map(x=>'<button data-tab="'+x+'">'+t('tab'+x[0].toUpperCase()+x.slice(1))+'</button>').join('');
+ $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+ $('#undo').textContent=t('undo');$('#clear').textContent=t('clear');$('#saveB').textContent=t('save');$('#lCols').textContent=t('cols');$('#lRows').textContent=t('rows');
+ $('#tdT').textContent=t('tdT');$('#tdPause').textContent=tdPaused?t('resume'):t('pause');$('#tdClear').textContent=t('tdClear');
+ renderTools();renderTagbar();renderLessons();renderTasks();renderBanner();rebuildPanel();showTab(tab)}
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==tab)showTab(h)});
+
+/* ================= loop ================= */
+let last=performance.now();
+function frame(now){const dt=Math.min(0.1,(now-last)/1000);last=now;sim.step(dt);sample();
+ if(tab==='work'){draw();drawTD();updatePanel();updateStatus()}
+ requestAnimationFrame(frame)}
+{const h=location.hash.slice(1);if(TABS.includes(h))tab=h}
+applyLang();buildSigList();requestAnimationFrame(frame);
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window.self)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+window.__ST={Sim,TASKS,LESSONS,runTask,C,plugData,numbering};
+}
+</script>
+</body>
+</html>

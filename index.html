@@ -193,6 +193,13 @@ textarea{width:100%;min-height:120px;font:13px ui-monospace,Menlo,monospace;bord
 
 <section class="tab" id="tab-tasks"><div class="wrapc"><p class="intro" id="tasksIntro"></p><div class="cards" id="taskList"></div></div></section>
 
+<section class="tab" id="tab-diag"><div class="wrapc">
+ <p class="intro" id="dgIntro"></p>
+ <div class="box"><div class="row2" id="dgCtl"></div><div id="dgRows"></div></div>
+ <div class="box" style="padding:8px"><canvas id="dg" style="display:block;touch-action:none"></canvas></div>
+ <div class="row2"><button class="pri" id="dgSolve"></button><button id="dgEx1"></button><button id="dgEx2"></button><button id="dgEx3"></button><button id="dgClr"></button></div>
+ <div class="box" id="dgRes" style="display:none"></div>
+</div></section>
 <section class="tab" id="tab-plug">
  <div class="box bstep"><div id="bsText"></div>
   <div class="row2"><button id="bPrev"></button><button class="pri" id="bNext"></button><button id="bAll"></button><button id="bTest"></button><button id="bCode"></button><span style="flex:1"></span><span class="grp2">🔍<button id="bZm">−</button><button id="bZp">+</button></span></div></div>
@@ -208,7 +215,7 @@ textarea{width:100%;min-height:120px;font:13px ui-monospace,Menlo,monospace;bord
 <script>
 {
 'use strict';
-const VERSION='v3';
+const VERSION='v4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('st_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('st_'+k,JSON.stringify(v))}catch(e){}}};
@@ -1016,6 +1023,143 @@ $('#bCode').onclick=()=>{dlg.innerHTML='<h3>'+t('codeT')+'</h3><p class="empty">
  $('#dN').onclick=closeDlg;$('#dY').onclick=()=>{if(importText($('#cdT').value)){closeDlg();renderBoard()}else $('#cdE').textContent=t('impBad')}};
 $('#bBoard').onclick=()=>showTab('plug');
 
+/* ================= timing diagram → circuit solver ================= */
+Object.assign(I18N.ru,{tabDiag:'Диаграмма',dgIntro:'Задача дана только Zeitdiagramm-ом? Нарисуй прямоугольники пальцем (коснись или веди по клеткам), задай шаг времени и нажми «Решить» — приложение найдёт Stromlaufplan и покажет его на стенде.',
+ dgDt:'Шаг клетки',dgN:'Клеток',dgIn:'Вход',dgOut:'Выход',dgAdd:'+ Вход',dgSw:'Schalter',dgTp:'Taster',dgSolve:'Решить',dgEx1:'Пример: WC-вентилятор',dgEx2:'Пример: свет на лестнице',dgEx3:'Пример: Selbsthaltung',dgClr:'Очистить',
+ dgOk:'✔ Найдено точное решение',dgNear:'Точного решения нет. Ближе всего (отличается клеток: {0}):',dgNone:'Не нашёл подходящую схему. Проверь рисунок (макс. 2 входа).',dgMax:'Для автоматического решения — максимум 2 входа.',dgNoOut:'Нарисуй сначала выход (когда он включён).',
+ dgToPlan:'Открыть схему',dgToBoard:'На стенде ▶',dgCmp:'Зелёный пунктир на выходе — что делает найденная схема.',
+ x_direct:'Выход повторяет вход {a} → Schließer {a} прямо на {O}.',x_inv:'Выход включён, когда {a} НЕ нажат → Öffner {a} на {O}.',
+ x_and:'Выход только когда включены оба ({a} UND {b}) → два Schließer последовательно.',x_or:'Выход когда включён любой ({a} ODER {b}) → два Schließer параллельно.',
+ x_andnot:'{a} включает, а {b} блокирует → Schließer {a} и Öffner {b} последовательно.',
+ x_on:'Выход включается через {on} s после входа {a}, а выключается сразу → einschaltverzögertes Zeitrelais KT1 ({on} s), его Schließer включает {O}.',
+ x_off:'Выход включается сразу, а после выключения {a} держится ещё {off} s → ausschaltverzögertes Zeitrelais KT1 ({off} s), его Schließer включает {O}.',
+ x_onoff:'Включение с задержкой {on} s И выключение с задержкой {off} s → два реле времени друг за другом: {a} → KT1 einschaltverzögert ({on} s) → его Schließer включает KT2 ausschaltverzögert ({off} s) → Schließer KT2 включает {O}.',
+ x_latchOff:'Короткий импульс {a} включает, выход держится до импульса {b} → Selbsthaltung, {b} — Öffner. Нажаты оба → ВЫКЛ (aus-dominant).',
+ x_latchOn:'Короткий импульс {a} включает, выход держится до импульса {b} → Selbsthaltung. Нажаты оба → ВКЛ (ein-dominant): {b} стоит только в ветке самоподхвата.',
+ x_pulse:'Короткий импульс {a} → выход работает ровно {dur} s и выключается сам → Selbsthaltung, которую размыкает Öffner KT1 (einschaltverzögert {dur} s).',
+ dgAmb:'В диаграмме нет момента, когда нажаты оба входа, поэтому подошли бы и aus-, и ein-dominant. Взял стандартный aus-dominant.'});
+Object.assign(I18N.de,{tabDiag:'Zeitdiagramm',dgIntro:'Aufgabe nur als Zeitdiagramm gegeben? Zeichne die Rechtecke mit dem Finger (Zellen antippen oder darüber ziehen), wähle den Zeitschritt und drück „Lösen“ – die App findet den Stromlaufplan und zeigt ihn am Brett.',
+ dgDt:'Zeitschritt',dgN:'Zellen',dgIn:'Eingang',dgOut:'Ausgang',dgAdd:'+ Eingang',dgSw:'Schalter',dgTp:'Taster',dgSolve:'Lösen',dgEx1:'Beispiel: WC-Lüfter',dgEx2:'Beispiel: Treppenlicht',dgEx3:'Beispiel: Selbsthaltung',dgClr:'Leeren',
+ dgOk:'✔ Exakte Lösung gefunden',dgNear:'Keine exakte Lösung. Am nächsten (Abweichung in {0} Zellen):',dgNone:'Keine passende Schaltung gefunden. Zeichnung prüfen (max. 2 Eingänge).',dgMax:'Automatisch lösbar mit max. 2 Eingängen.',dgNoOut:'Zeichne zuerst den Ausgang (wann er an ist).',
+ dgToPlan:'Schaltplan öffnen',dgToBoard:'Am Brett ▶',dgCmp:'Grün gestrichelt beim Ausgang: was die gefundene Schaltung macht.',
+ x_direct:'Ausgang folgt {a} → Schließer {a} direkt auf {O}.',x_inv:'Ausgang an, wenn {a} NICHT betätigt → Öffner {a} auf {O}.',
+ x_and:'Ausgang nur wenn beide an sind ({a} UND {b}) → zwei Schließer in Reihe.',x_or:'Ausgang wenn einer an ist ({a} ODER {b}) → zwei Schließer parallel.',
+ x_andnot:'{a} schaltet ein, {b} sperrt → Schließer {a} und Öffner {b} in Reihe.',
+ x_on:'Ausgang schaltet {on} s nach {a} ein und sofort aus → einschaltverzögertes Zeitrelais KT1 ({on} s), sein Schließer schaltet {O}.',
+ x_off:'Ausgang sofort an, nach dem Ausschalten von {a} noch {off} s an → ausschaltverzögertes Zeitrelais KT1 ({off} s), sein Schließer schaltet {O}.',
+ x_onoff:'Einschaltverzögerung {on} s UND Ausschaltverzögerung {off} s → zwei Zeitrelais hintereinander: {a} → KT1 einschaltverzögert ({on} s) → Schließer KT1 schaltet KT2 ausschaltverzögert ({off} s) → Schließer KT2 schaltet {O}.',
+ x_latchOff:'Kurzer Impuls {a} schaltet ein, Ausgang hält bis Impuls {b} → Selbsthaltung, {b} als Öffner. Beide gedrückt → AUS (AUS-dominant).',
+ x_latchOn:'Kurzer Impuls {a} schaltet ein, Ausgang hält bis Impuls {b} → Selbsthaltung. Beide gedrückt → AN (EIN-dominant): {b} liegt nur im Selbsthaltezweig.',
+ x_pulse:'Kurzer Impuls {a} → Ausgang läuft genau {dur} s und geht selbst aus → Selbsthaltung, die der Öffner von KT1 (einschaltverzögert {dur} s) unterbricht.',
+ dgAmb:'Im Diagramm sind nie beide Eingänge gleichzeitig an – AUS- und EIN-dominant würden passen. Gewählt: Standard AUS-dominant.'});
+Object.assign(I18N.en,{tabDiag:'Timing',dgIntro:'Task given only as a timing diagram? Draw the rectangles with your finger, choose the time step and press “Solve”.',
+ dgDt:'Cell step',dgN:'Cells',dgIn:'Input',dgOut:'Output',dgAdd:'+ Input',dgSw:'Switch',dgTp:'Push btn',dgSolve:'Solve',dgEx1:'Example: WC fan',dgEx2:'Example: staircase light',dgEx3:'Example: self-holding',dgClr:'Clear',
+ dgOk:'✔ Exact solution found',dgNear:'No exact solution. Closest (differs in {0} cells):',dgNone:'No matching circuit found (max. 2 inputs).',dgMax:'Automatic solving: max. 2 inputs.',dgNoOut:'Draw the output first.',
+ dgToPlan:'Open diagram',dgToBoard:'On the board ▶',dgCmp:'Green dashed on the output: what the found circuit does.',
+ x_direct:'Output follows {a} → NO {a} to {O}.',x_inv:'Output on when {a} is NOT actuated → NC {a}.',x_and:'{a} AND {b} → two NO in series.',x_or:'{a} OR {b} → two NO in parallel.',x_andnot:'{a} enables, {b} blocks → NO {a} + NC {b} in series.',
+ x_on:'Output on {on} s after {a}, off at once → on-delay timer KT1 ({on} s).',x_off:'Output on at once, stays {off} s after {a} → off-delay timer KT1 ({off} s).',
+ x_onoff:'On-delay {on} s AND off-delay {off} s → KT1 on-delay ({on} s) drives KT2 off-delay ({off} s), KT2 drives {O}.',
+ x_latchOff:'Pulse {a} on, pulse {b} off → self-holding, OFF-dominant.',x_latchOn:'Pulse {a} on, pulse {b} off → self-holding, ON-dominant.',x_pulse:'Pulse {a} → output runs {dur} s, then stops → self-holding broken by NC of on-delay KT1 ({dur} s).',
+ dgAmb:'Both inputs are never on together, so OFF- or ON-dominant would both fit. Chose the standard OFF-dominant.'});
+
+const vv=(n,...ranges)=>{const v=Array(n).fill(0);ranges.forEach(([a,b])=>{for(let i=a;i<b&&i<n;i++)v[i]=1});return v};
+const DG_EX={
+ wc:()=>({dt:10,n:24,ins:[{name:'S1',type:'sw',v:vv(24,[2,14])}],out:{name:'Q1',v:vv(24,[5,18])}}),
+ stair:()=>({dt:5,n:24,ins:[{name:'S1',type:'tp',v:vv(24,[2,3],[13,14])}],out:{name:'H1',v:vv(24,[2,9],[13,20])}}),
+ latch:()=>({dt:1,n:24,ins:[{name:'S1',type:'tp',v:vv(24,[2,3],[14,15],[17,18])},{name:'S0',type:'tp',v:vv(24,[9,10],[14,15],[21,22])}],out:{name:'H1',v:vv(24,[2,9],[17,21])}})};
+let DG=LS.get('diag',null);if(!DG||!DG.ins)DG=DG_EX.wc();
+let dgRes=null;
+const outEl=O=>/^H/i.test(O)?'lamp '+O:'coil '+O;
+function withRel(O,spec,links,rows){const lamp=/^H/i.test(O),R=lamp?'K1':O;const sp=spec(R);if(lamp)sp.push([],['no '+R,'w','lamp '+O,'w']);return C(rows,sp,links)}
+const TPL=[
+ {id:'direct',n:1,b:([a],O)=>C(3,[['no '+a,outEl(O),'w']])},
+ {id:'inv',n:1,b:([a],O)=>C(3,[['nc '+a,outEl(O),'w']])},
+ {id:'and',n:2,b:([a,b],O)=>C(3,[['no '+a,'no '+b,outEl(O)]])},
+ {id:'or',n:2,b:([a,b],O)=>C(3,[['no '+a,'w',outEl(O)],['no '+b]],[[1,0]])},
+ {id:'andnot',n:2,perm:1,b:([a,b],O)=>C(3,[['no '+a,'nc '+b,outEl(O)]])},
+ {id:'on',n:1,p:['on'],b:([a],O,P)=>C(3,[['no '+a,'on KT1 '+P.on,'w'],['no KT1',outEl(O),'w']])},
+ {id:'off',n:1,p:['off'],b:([a],O,P)=>C(3,[['no '+a,'off KT1 '+P.off,'w'],['no KT1',outEl(O),'w']])},
+ {id:'latchOff',n:2,perm:1,b:([a,b],O)=>withRel(O,R=>[['no '+a,'nc '+b,'coil '+R,'w'],['no '+R]],[[1,0]],4)},
+ {id:'latchOn',n:2,perm:1,b:([a,b],O)=>withRel(O,R=>[['no '+a,'w','coil '+R,'w'],['nc '+b,'no '+R]],[[2,0]],4)},
+ {id:'onoff',n:1,p:['on','off'],b:([a],O,P)=>C(3,[['no '+a,'on KT1 '+P.on,'w'],['no KT1','off KT2 '+P.off,'w'],['no KT2',outEl(O),'w']])},
+ {id:'pulse',n:1,p:['dur'],b:([a],O,P)=>withRel(O,R=>[['no '+a,'nc KT1','coil '+R,'w'],['no '+R],['no '+R,'w','on KT1 '+P.dur,'w']],[[1,0]],4)}];
+function edges(v,dt){const r=[],f=[];for(let i=0;i<v.length;i++){const p=i?v[i-1]:0;if(v[i]&&!p)r.push(i*dt);if(!v[i]&&p)f.push(i*dt)}return {r,f}}
+function runTpl(c,D,ins,O){const s=new Sim(clone(c)),out=[],dt=D.dt/10;
+ for(let i=0;i<D.n;i++){ins.forEach(x=>s.inputs[x.tag]=!!x.v[i]);for(let k=0;k<10;k++){s.step(dt);if(s.res.short||s.osc)return null;if(k===4)out.push(s.sig(O)>0.5?1:0)}}return out}
+function solveDiag(D){
+ const ins=D.ins.map(x=>({...x,tag:(x.name||'').trim().toUpperCase()})).filter(x=>x.tag);const O=(D.out.name||'Q1').trim().toUpperCase();
+ if(!D.out.v.some(x=>x))return {err:t('dgNoOut')};if(ins.length>2)return {err:t('dgMax')};
+ const R=[],F=[];ins.forEach(x=>{const e=edges(x.v,D.dt);R.push(...e.r);F.push(...e.f)});R.sort((a,b)=>a-b);F.sort((a,b)=>a-b);
+ const o=edges(D.out.v,D.dt);
+ const cand=(outs,src)=>[...new Set(outs.map(tt=>{const p=src.filter(x=>x<=tt);return p.length?tt-p[p.length-1]:0}).filter(x=>x>0))].slice(0,4);
+ const C_={on:cand(o.r,R),off:cand(o.f,F),dur:[...new Set(o.r.map((tt,i)=>(o.f[i]??D.n*D.dt)-tt))].slice(0,3)};
+ let best=null;
+ for(const tp of TPL){if(tp.n!==ins.length)continue;
+  const orders=tp.perm&&ins.length===2?[[0,1],[1,0]]:[ins.map((_,i)=>i)];
+  let combos=[{}];for(const k of tp.p||[]){const nx=[];for(const cb of combos)for(const val of C_[k])nx.push({...cb,[k]:val});combos=nx}
+  for(const ord of orders)for(const P of combos){const tags=ord.map(i=>ins[i].tag);const c=tp.b(tags,O,P);
+   ins.forEach(x=>{if(x.type==='sw')c.latch[x.tag]=1});
+   const out=runTpl(c,D,ins,O);if(!out)continue;let sc=0;out.forEach((x,i)=>{if(x!==D.out.v[i])sc++});
+   const r={tp,tags,P,c,out,sc,O};if(!best||sc<best.sc)best=r;if(sc===0)return finishRes(r,ins)}}
+ return best?finishRes(best,ins):{err:t('dgNone')}}
+function finishRes(r,ins){let amb=false;if(r.tp.id==='latchOff'&&r.sc===0){amb=!ins[0].v.some((x,i)=>x&&ins[1].v[i])}return {...r,amb}}
+
+/* --- UI --- */
+const dgc=$('#dg');
+function saveDG(){LS.set('diag',DG)}
+function renderDiag(){
+ $('#dgIntro').textContent=t('dgIntro');
+ $('#dgCtl').innerHTML='<label>'+t('dgDt')+' <select id="dgDtS">'+[1,2,5,10,30,60].map(x=>'<option value="'+x+'"'+(DG.dt===x?' selected':'')+'>'+x+' s</option>').join('')+'</select></label><label>'+t('dgN')+' <select id="dgNS">'+[12,24,36,48,60].map(x=>'<option'+(DG.n===x?' selected':'')+'>'+x+'</option>').join('')+'</select></label>'+(DG.ins.length<2?'<button id="dgAddB">'+t('dgAdd')+'</button>':'');
+ $('#dgRows').innerHTML=DG.ins.map((x,i)=>'<div class="row2"><b style="min-width:70px">'+t('dgIn')+' '+(i+1)+'</b><input type="text" data-in="'+i+'" value="'+esc(x.name)+'" style="width:90px" autocapitalize="characters"><select data-ty="'+i+'"><option value="sw"'+(x.type==='sw'?' selected':'')+'>'+t('dgSw')+'</option><option value="tp"'+(x.type==='tp'?' selected':'')+'>'+t('dgTp')+'</option></select>'+(DG.ins.length>1?'<button data-del="'+i+'">✕</button>':'')+'</div>').join('')+
+  '<div class="row2"><b style="min-width:70px">'+t('dgOut')+'</b><input type="text" id="dgOutN" value="'+esc(DG.out.name)+'" style="width:90px" autocapitalize="characters"><span class="empty">H… = '+t('lampN')+', Q…/K… = '+t('relN')+'</span></div>';
+ $('#dgDtS').onchange=e=>{DG.dt=+e.target.value;dgChanged()};
+ $('#dgNS').onchange=e=>{const n=+e.target.value;const fit=v=>v.slice(0,n).concat(Array(Math.max(0,n-v.length)).fill(0));DG.ins.forEach(x=>x.v=fit(x.v));DG.out.v=fit(DG.out.v);DG.n=n;dgChanged()};
+ const ab=$('#dgAddB');if(ab)ab.onclick=()=>{const used=DG.ins.map(x=>x.name);DG.ins.push({name:['S0','S1','S2'].find(s=>!used.includes(s))||'S2',type:'tp',v:Array(DG.n).fill(0)});dgChanged(true)};
+ $('#dgRows').querySelectorAll('[data-in]').forEach(e=>e.onchange=()=>{DG.ins[+e.dataset.in].name=e.value.trim().toUpperCase();dgChanged(true)});
+ $('#dgRows').querySelectorAll('[data-ty]').forEach(e=>e.onchange=()=>{DG.ins[+e.dataset.ty].type=e.value;dgChanged()});
+ $('#dgRows').querySelectorAll('[data-del]').forEach(e=>e.onclick=()=>{DG.ins.splice(+e.dataset.del,1);dgChanged(true)});
+ $('#dgOutN').onchange=e=>{DG.out.name=e.target.value.trim().toUpperCase()||'Q1';dgChanged(true)};
+ ['dgSolve','dgEx1','dgEx2','dgEx3','dgClr'].forEach(k=>$('#'+k).textContent=t(k));
+ drawDiag();renderDgRes()}
+function dgChanged(re){dgRes=null;saveDG();if(re)renderDiag();else{drawDiag();renderDgRes()}}
+const DGL=78,DGRH=64;
+function drawDiag(){const W=dgc.parentElement.clientWidth-16,rows=DG.ins.length+1,H=rows*DGRH+34,d=window.devicePixelRatio||1;
+ if(dgc.width!==Math.round(W*d)||dgc.height!==Math.round(H*d)){dgc.width=Math.round(W*d);dgc.height=Math.round(H*d);dgc.style.width=W+'px';dgc.style.height=H+'px'}
+ const g=dgc.getContext('2d'),dark=isDark();g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+ const cw=(W-DGL-10)/DG.n,ink=dark?'#e7ebef':'#1b2128',grid=dark?'#2a3138':'#e3e8ec',mute=dark?'#7d8894':'#8a949e';
+ for(let i=0;i<=DG.n;i++){g.strokeStyle=grid;g.lineWidth=1;g.beginPath();g.moveTo(DGL+i*cw,0);g.lineTo(DGL+i*cw,rows*DGRH);g.stroke()}
+ const step=Math.max(1,Math.ceil(44/cw));g.fillStyle=mute;g.font='500 12px Barlow,sans-serif';g.textAlign='center';
+ for(let i=0;i<=DG.n;i+=step){g.textAlign=i>=DG.n-step/2?'right':'center';g.fillText((i*DG.dt)+' s',DGL+i*cw,rows*DGRH+18)}
+ const all=DG.ins.map(x=>({l:x.name+(x.type==='tp'?' ⏎':''),v:x.v,c:'#0091dc'})).concat([{l:DG.out.name,v:DG.out.v,c:'#d62828',out:1}]);
+ all.forEach((s,r)=>{const y0=r*DGRH,yh=y0+12,yl=y0+DGRH-12;
+  if(s.out){g.fillStyle=dark?'rgba(214,40,40,.08)':'rgba(214,40,40,.05)';g.fillRect(0,y0,W,DGRH)}
+  g.fillStyle=ink;g.font='700 17px "Barlow Condensed",sans-serif';g.textAlign='left';g.fillText(s.l,6,y0+DGRH/2+6);
+  g.fillStyle=s.c+'26';for(let i=0;i<DG.n;i++)if(s.v[i])g.fillRect(DGL+i*cw,yh,cw,yl-yh);
+  g.strokeStyle=s.c;g.lineWidth=2.6;g.beginPath();let prev=null;
+  for(let i=0;i<DG.n;i++){const y=s.v[i]?yh:yl,x=DGL+i*cw;if(prev===null)g.moveTo(x,y);else if(prev!==y){g.lineTo(x,prev);g.lineTo(x,y)}prev=y}
+  g.lineTo(DGL+DG.n*cw,prev);g.stroke();
+  if(s.out&&dgRes&&dgRes.out){g.strokeStyle='#1f9d55';g.setLineDash([6,4]);g.lineWidth=2;g.beginPath();prev=null;
+   for(let i=0;i<DG.n;i++){const y=(dgRes.out[i]?yh:yl)+3,x=DGL+i*cw;if(prev===null)g.moveTo(x,y);else if(prev!==y){g.lineTo(x,prev);g.lineTo(x,y)}prev=y}
+   g.lineTo(DGL+DG.n*cw,prev);g.stroke();g.setLineDash([])}
+  g.strokeStyle=grid;g.beginPath();g.moveTo(0,y0+DGRH);g.lineTo(W,y0+DGRH);g.stroke()})}
+let dgPaint=null;
+function dgHit(e){const r=dgc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,W=r.width,cw=(W-DGL-10)/DG.n;return {row:Math.floor(y/DGRH),cell:Math.floor((x-DGL)/cw)}}
+function dgRowV(row){return row<DG.ins.length?DG.ins[row].v:row===DG.ins.length?DG.out.v:null}
+dgc.addEventListener('pointerdown',e=>{const h=dgHit(e),v=dgRowV(h.row);if(!v||h.cell<0||h.cell>=DG.n)return;e.preventDefault();dgc.setPointerCapture(e.pointerId);dgPaint={row:h.row,val:v[h.cell]?0:1};v[h.cell]=dgPaint.val;dgRes=null;drawDiag();renderDgRes()});
+dgc.addEventListener('pointermove',e=>{if(!dgPaint)return;const h=dgHit(e),v=dgRowV(dgPaint.row);if(h.cell>=0&&h.cell<DG.n&&v[h.cell]!==dgPaint.val){v[h.cell]=dgPaint.val;drawDiag()}});
+const dgEnd=()=>{if(dgPaint){dgPaint=null;saveDG()}};dgc.addEventListener('pointerup',dgEnd);dgc.addEventListener('pointercancel',dgEnd);
+function renderDgRes(){const el=$('#dgRes');if(!dgRes){el.style.display='none';return}el.style.display='block';
+ if(dgRes.err){el.innerHTML='<div class="warn">'+esc(dgRes.err)+'</div>';return}
+ const m={a:dgRes.tags[0],b:dgRes.tags[1]||'',O:dgRes.O,on:dgRes.P.on,off:dgRes.P.off,dur:dgRes.P.dur};
+ const x=t('x_'+dgRes.tp.id).replace(/\{(\w+)\}/g,(s,k)=>m[k]??s);
+ el.innerHTML='<h3 style="color:'+(dgRes.sc?'var(--bad)':'var(--ok)')+'">'+esc(dgRes.sc?fmt(t('dgNear'),dgRes.sc):t('dgOk'))+'</h3><p style="font-size:17px">'+esc(x)+'</p>'+(dgRes.amb?'<p class="empty">'+esc(t('dgAmb'))+'</p>':'')+'<p class="empty">'+esc(t('dgCmp'))+'</p><div class="row2"><button id="dgPlan">'+t('dgToPlan')+'</button><button class="pri" id="dgBoard">'+t('dgToBoard')+'</button></div>';
+ const use=()=>{ctx=null;setCircuit(clone(dgRes.c));renderBanner()};
+ $('#dgPlan').onclick=()=>{use();showTab('work')};$('#dgBoard').onclick=()=>{use();showTab('plug')}}
+$('#dgSolve').onclick=()=>{dgRes=solveDiag(DG);drawDiag();renderDgRes()};
+$('#dgEx1').onclick=()=>{DG=DG_EX.wc();dgChanged(true)};$('#dgEx2').onclick=()=>{DG=DG_EX.stair();dgChanged(true)};$('#dgEx3').onclick=()=>{DG=DG_EX.latch();dgChanged(true)};
+$('#dgClr').onclick=()=>{DG.ins.forEach(x=>x.v=Array(DG.n).fill(0));DG.out.v=Array(DG.n).fill(0);dgChanged()};
+window.addEventListener('resize',()=>{if(tab==='diag')drawDiag()});
+
 function renderPlug(){renderBoard()}
 /* ================= settings ================= */
 function renderSettings(){const el=$('#settings');const saved=LS.get('saved',{});const names=Object.keys(saved);
@@ -1056,10 +1200,10 @@ $('#tdPause').onclick=()=>{tdPaused=!tdPaused;$('#tdPause').textContent=tdPaused
 $('#tdClear').onclick=()=>{tdBuf=[]};
 
 /* ================= tabs & language ================= */
-const TABS=['learn','work','tasks','plug','set'];
+const TABS=['learn','work','tasks','diag','plug','set'];
 function showTab(x){tab=x;LS.set('tab',x);document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+x));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('act',b.dataset.tab===x));
- if(x==='plug')renderPlug();if(x==='set')renderSettings();if(x==='tasks')renderTasks();if(location.hash!=='#'+x)try{history.replaceState(null,'','#'+x)}catch(e){}}
+ if(x==='plug')renderPlug();if(x==='diag')renderDiag();if(x==='set')renderSettings();if(x==='tasks')renderTasks();if(location.hash!=='#'+x)try{history.replaceState(null,'','#'+x)}catch(e){}}
 function applyLang(){document.documentElement.lang=LANG;
  $('#nav').innerHTML=TABS.map(x=>'<button data-tab="'+x+'">'+t('tab'+x[0].toUpperCase()+x.slice(1))+'</button>').join('');
  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
